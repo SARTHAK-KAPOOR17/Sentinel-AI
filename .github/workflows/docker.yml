@@ -80,7 +80,8 @@ jobs:
       matrix:
         os: [ubuntu-22.04, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # Ubuntu's download servers are sometimes slow to reach from here.
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
