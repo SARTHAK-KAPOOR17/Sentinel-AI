@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { addServer, API_ORIGIN } from '../services/serverService.js';
+import { API_ORIGIN } from '../services/apiOrigin.js';
+import { addServer } from '../services/serverService.js';
 
 const EMPTY_FORM = { name: '', role: 'Application', environment: 'production' };
 

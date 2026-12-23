@@ -1,4 +1,5 @@
-const API_ORIGIN = import.meta.env.VITE_API_ORIGIN || 'http://localhost:5001';
+import { API_ORIGIN } from './apiOrigin.js';
+
 const AUTH_URL = `${API_ORIGIN}/auth`;
 const API_URL = `${API_ORIGIN}/api`;
 const TOKEN_STORAGE_KEY = 'sentinel_jwt';

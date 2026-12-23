@@ -1,6 +1,6 @@
+import { API_ORIGIN } from './apiOrigin.js';
 import { requestJson } from './authService.js';
 
-export const API_ORIGIN = import.meta.env.VITE_API_ORIGIN || 'http://localhost:5001';
 const API_URL = `${API_ORIGIN}/api`;
 
 export const fetchDashboard = () => requestJson(`${API_URL}/dashboard`);
