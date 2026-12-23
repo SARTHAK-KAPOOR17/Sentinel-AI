@@ -14,8 +14,13 @@ command -v apt-get > /dev/null || stop 'This script needs Ubuntu 22.04 or newer.
 getent ahosts "$domain" > /dev/null || stop "$domain has no DNS record yet. Point it at this server first, then try again."
 memory_mb=$(free -m | awk '/^(Mem|Swap):/ { total += $2 } END { print total }')
 ((memory_mb >= 1700)) || stop "Building the app needs about 2 GB of memory and this server has $memory_mb MB. Add swap first: see docs/deploy.md."
+# A trial on localhost stays reachable from this machine only.
+bind='' clashes='.'
+if [[ $domain == localhost ]]; then
+  bind=127.0.0.1: clashes='^(127[.]0[.]0[.]1|0[.]0[.]0[.]0|[*]|[[]::[]]):'
+fi
 # Docker itself holds these ports when this is an update.
-port_users=$(ss -Hltnp 'sport = :80 or sport = :443' | grep -v docker-proxy || true)
+port_users=$(ss -Hltnp 'sport = :80 or sport = :443' | awk -v clashes="$clashes" '$4 ~ clashes && !/docker-proxy/')
 [[ -z $port_users ]] || stop "Another program already uses port 80 or 443. Stop it first, then try again:
 $port_users"
 
@@ -41,6 +46,8 @@ set_setting DOMAIN "$domain"
 set_setting APP_URL "https://$domain"
 # Only this server can reach the app without HTTPS.
 set_setting APP_PORT 127.0.0.1:8080
+set_setting HTTP_PORT "${bind}80"
+set_setting HTTPS_PORT "${bind}443"
 set_setting COMPOSE_FILE docker-compose.yml:docker-compose.https.yml
 [[ -n $(setting DEMO_LOGIN) ]] || set_setting DEMO_LOGIN true
 
