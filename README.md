@@ -1,6 +1,11 @@
 # Sentinel AI
 
+[![Tests](https://github.com/SARTHAK-KAPOOR17/Sentinel-AI/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/SARTHAK-KAPOOR17/Sentinel-AI/actions/workflows/tests.yml)
+[![Docker](https://github.com/SARTHAK-KAPOOR17/Sentinel-AI/actions/workflows/docker.yml/badge.svg?branch=main)](https://github.com/SARTHAK-KAPOOR17/Sentinel-AI/actions/workflows/docker.yml)
+
 Sentinel AI monitors real machines. A small Python agent on each machine reports CPU, RAM, disk, network and temperature. The backend stores the readings in PostgreSQL, scores each machine's risk, and streams the result to a live React dashboard.
+
+![Dashboard showing a Windows workstation with a memory warning, its current readings and history charts](docs/images/dashboard.webp)
 
 ## Features
 
@@ -95,9 +100,11 @@ npm test --prefix backend
 
 The tests start the real server with a temporary in-memory database.
 
-On every pull request, [GitHub Actions](.github/workflows/docker.yml) also builds the containers, reports the test machine with the real agent, and checks that the data survives replacing every container. It also runs the deployment script on clean Ubuntu machines.
+On every pull request, [GitHub Actions](.github/workflows/tests.yml) runs these tests on Node.js 20 and 26. A [second workflow](.github/workflows/docker.yml) builds the containers, reports the test machine with the real agent, and checks that the data survives replacing every container. It also runs the deployment script on clean Ubuntu machines.
 
 ## Risk score
+
+![Risk checks explaining how a server's score was worked out, beside the risk radar](docs/images/risk-score.webp)
 
 The score is a set of rules, not a trained model. Each resource scores 60 at its warning threshold and 85 at its critical one. The server takes the score of its most stressed resource.
 
