@@ -24,11 +24,21 @@ port_users=$(ss -Hltnp 'sport = :80 or sport = :443' | awk -v clashes="$clashes"
 [[ -z $port_users ]] || stop "Another program already uses port 80 or 443. Stop it first, then try again:
 $port_users"
 
-say 'Installing Docker and Python'
+say 'Installing Docker and Python (downloads about 110 MB)'
+# A new server often updates itself after its first start, which locks apt.
+apt_get() { DEBIAN_FRONTEND=noninteractive apt-get -q -o DPkg::Lock::Timeout=600 -o Acquire::Retries=3 "$@"; }
+refresh_packages() {
+  for _ in {1..60}; do
+    apt_get update && return
+    echo 'Ubuntu may still be updating itself. Trying again in 10 seconds.'
+    sleep 10
+  done
+  return 1
+}
 packages=(python3-venv curl openssl)
 docker compose version > /dev/null 2>&1 || packages+=(docker.io docker-compose-v2 docker-buildx)
-apt-get update -qq
-DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${packages[@]}" > /dev/null
+refresh_packages || stop 'Ubuntu could not refresh its package list. The messages above say why.'
+apt_get install -y "${packages[@]}"
 
 say 'Writing settings to .env'
 umask 077
