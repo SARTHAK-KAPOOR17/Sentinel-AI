@@ -14,6 +14,10 @@ command -v apt-get > /dev/null || stop 'This script needs Ubuntu 22.04 or newer.
 getent ahosts "$domain" > /dev/null || stop "$domain has no DNS record yet. Point it at this server first, then try again."
 memory_mb=$(free -m | awk '/^(Mem|Swap):/ { total += $2 } END { print total }')
 ((memory_mb >= 1700)) || stop "Building the app needs about 2 GB of memory and this server has $memory_mb MB. Add swap first: see docs/deploy.md."
+# Docker itself holds these ports when this is an update.
+port_users=$(ss -Hltnp 'sport = :80 or sport = :443' | grep -v docker-proxy || true)
+[[ -z $port_users ]] || stop "Another program already uses port 80 or 443. Stop it first, then try again:
+$port_users"
 
 say 'Installing Docker and Python'
 packages=(python3-venv curl openssl)
