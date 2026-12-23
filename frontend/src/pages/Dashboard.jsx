@@ -23,7 +23,8 @@ import LiveThinkingConsole from '../components/LiveThinkingConsole.jsx';
 import ThreatRadarPanel from '../components/ThreatRadarPanel.jsx';
 import { useAuth } from '../hooks/useAuth';
 import { getStoredToken } from '../services/authService.js';
-import { API_ORIGIN, fetchDashboard, removeServer, replaceServerKey, scoreScenario } from '../services/serverService.js';
+import { API_ORIGIN } from '../services/apiOrigin.js';
+import { fetchDashboard, removeServer, replaceServerKey, scoreScenario } from '../services/serverService.js';
 import { formatMetric, formatTime, statusClass } from '../utils/format.js';
 import { buildServerPdfReport } from '../utils/pdfReport.js';
 

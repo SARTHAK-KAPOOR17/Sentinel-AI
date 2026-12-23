@@ -33,7 +33,27 @@ Monitored machine            Backend (Node, port 5001)            Browser
 | `frontend/` | React and Vite dashboard |
 | `ml/`, `datasets/` | Offline model experiments, not used by the running app |
 
-## Run it locally
+## Run it with Docker
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose. Copy `.env.example` to `.env` and give `POSTGRES_PASSWORD`, `JWT_SECRET` and `SESSION_SECRET` a different long random value each, for example from `openssl rand -hex 32`. Then:
+
+```bash
+docker compose up --build -d
+```
+
+Open http://localhost:8080. This starts three containers:
+
+| Container | Contents |
+| --- | --- |
+| `web` | nginx: serves the dashboard and passes API traffic to the backend. The only one reachable from outside |
+| `backend` | The API, in production mode |
+| `db` | PostgreSQL 17, with its data in a Docker volume |
+
+`docker compose down` stops everything and keeps the data. Adding `-v` **deletes the data** too. The database password is set on the first start, so changing it in `.env` later stops the backend from connecting.
+
+Run the agent directly on each machine you want to monitor, not in a container, where it would report the container's view instead. Use `http://localhost:8080` as its `SENTINEL_URL`; the dashboard fills this in for you.
+
+## Run it for development
 
 You need Node.js 20 or newer and Python 3.10 or newer. You do **not** need to install PostgreSQL: without database settings, the backend runs an embedded PostgreSQL ([PGlite](https://pglite.dev)) and saves its data in `backend/.data`.
 
@@ -73,6 +93,8 @@ npm test --prefix backend
 ```
 
 The tests start the real server with a temporary in-memory database.
+
+On every pull request, [GitHub Actions](.github/workflows/docker.yml) also builds the containers, reports the test machine with the real agent, and checks that the data survives replacing every container.
 
 ## Risk score
 
@@ -123,7 +145,7 @@ The dashboard signs in through `/auth/signup` or `/auth/login`, then uses the re
 
 ## Backend settings
 
-Put these in `backend/.env`:
+Without Docker, put these in `backend/.env`. Docker Compose sets them from the root `.env` instead:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -142,6 +164,10 @@ Put these in `backend/.env`:
 Tables are created on startup. If a configured database is unreachable, the backend stops instead of losing data silently.
 
 ## Deploy
+
+**On your own server,** use Docker Compose. Set `APP_URL` to the public address and put a reverse proxy that provides HTTPS, such as Caddy, in front of port 8080.
+
+**On hosting services,** run the parts separately:
 
 1. Create a PostgreSQL database.
 2. Host `backend/` on an always-running Node service (`npm install`, then `npm start`) with the settings above.
