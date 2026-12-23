@@ -1,0 +1,15 @@
+[Unit]
+Description=Sentinel AI monitoring agent
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/opt/sentinel-agent/venv/bin/python /opt/sentinel-agent/sentinel_agent.py
+EnvironmentFile=/etc/sentinel-agent.env
+# Runs as a temporary user that cannot change the system.
+DynamicUser=yes
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

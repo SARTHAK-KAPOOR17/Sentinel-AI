@@ -56,6 +56,14 @@ export async function createCredentialUser(name, email, passwordHash, role = 'op
   return result.rows[0];
 }
 
+export async function createDemoUser(name, email) {
+  const result = await db.query(
+    "INSERT INTO users (name, email, provider, role, is_verified) VALUES ($1, $2, 'demo', 'demo', true) RETURNING id, name, email, role, provider, picture, google_id, github_id, is_verified, created_at, updated_at",
+    [name, email]
+  );
+  return result.rows[0];
+}
+
 export async function updateUserPassword(id, passwordHash) {
   const result = await db.query(
     'UPDATE users SET password = $1, provider = COALESCE(provider, $2), is_verified = true, updated_at = NOW() WHERE id = $3 RETURNING id, name, email, role, provider, picture, google_id, github_id, is_verified, created_at, updated_at',

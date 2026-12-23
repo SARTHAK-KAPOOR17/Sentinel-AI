@@ -49,6 +49,12 @@ export function AuthProvider({ children }) {
     setLoading(false);
     return data.user;
   };
+  const loginToDemo = async () => {
+    const data = await authService.loginToDemo();
+    setUser(data.user);
+    setLoading(false);
+    return data.user;
+  };
   const signupWithJwt = async (credentials) => {
     const data = await authService.signupWithJwt(credentials);
     setUser(data.user);
@@ -57,7 +63,7 @@ export function AuthProvider({ children }) {
   };
 
   const contextValue = useMemo(
-    () => ({ user, loading, refreshUser, logout, googleLogin, githubLogin, loginWithJwt, signupWithJwt }),
+    () => ({ user, loading, refreshUser, logout, googleLogin, githubLogin, loginWithJwt, loginToDemo, signupWithJwt }),
     [user, loading]
   );
 

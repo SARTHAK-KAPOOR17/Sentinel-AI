@@ -5,6 +5,7 @@ import {
   findOrCreateGoogleUser,
   registerCredentialUser
 } from '../services/authService.js';
+import { getDemoUser, isDemoEnabled } from '../services/demoService.js';
 
 const frontendOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:5173';
 const frontendLoginUrl = `${frontendOrigin}/`;
@@ -80,6 +81,23 @@ export async function login(req, res) {
     return sendTokenResponse(res, result.user);
   } catch (_error) {
     return res.status(500).json({ success: false, message: 'Unable to sign in.' });
+  }
+}
+
+export function options(_req, res) {
+  return res.json({ success: true, demo: isDemoEnabled() });
+}
+
+export async function demoLogin(_req, res) {
+  if (!isDemoEnabled()) {
+    return res.status(404).json({ success: false, message: 'The demo is not available.' });
+  }
+
+  try {
+    return sendTokenResponse(res, await getDemoUser());
+  } catch (error) {
+    console.error('Unable to open the demo:', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to open the demo.' });
   }
 }
 

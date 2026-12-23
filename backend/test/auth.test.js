@@ -16,6 +16,9 @@ const { closeDatabase, initializeDatabase } = await import('../config/db.js');
 const { authenticateCredentialUser, findOrCreateGithubUser, findOrCreateGoogleUser, registerCredentialUser } =
   await import('../services/authService.js');
 const { findUserByEmail } = await import('../models/userModel.js');
+const { findServerByKeyHash } = await import('../models/serverModel.js');
+const { addDemoServer, getDemoUser } = await import('../services/demoService.js');
+const { hashApiKey } = await import('../services/monitoringService.js');
 const { default: express } = await import('express');
 const { default: session } = await import('express-session');
 const { default: passport } = await import('passport');
@@ -67,6 +70,22 @@ test('returning Google and GitHub users reach their own account', async () => {
   const [googleUser, githubUser] = [await google('back-g@example.test', 'g-4'), await github('back-h@example.test', 'h-4')];
   assert.equal((await google('back-g@example.test', 'g-4')).id, googleUser.id);
   assert.equal((await github('renamed@example.test', 'h-4')).id, githubUser.id);
+});
+
+test('adding a demo server again replaces its key', async () => {
+  const [first, second] = [await addDemoServer({ name: 'cloud' }), await addDemoServer({ name: 'cloud' })];
+  assert.equal(await findServerByKeyHash(hashApiKey(first)), null);
+  assert.equal((await findServerByKeyHash(hashApiKey(second))).user_id, (await getDemoUser()).id);
+});
+
+test('the demo is off unless it is switched on', async () => {
+  let response;
+  const res = { status: (code) => ({ json: (body) => { response = { code, ...body }; } }) };
+  const { demoLogin } = await import('../controllers/authController.js');
+  delete process.env.DEMO_LOGIN;
+  await demoLogin({}, res);
+  assert.equal(response.code, 404);
+  assert.equal(response.token, undefined);
 });
 
 test('the GitHub callback signs in new users and refuses an email already in use', async () => {
