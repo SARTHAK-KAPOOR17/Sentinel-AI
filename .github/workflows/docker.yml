@@ -130,6 +130,7 @@ jobs:
       - name: Show logs
         if: failure()
         run: |
+          sudo ss -tulpn
           sudo docker compose ps --all
           sudo docker compose logs --no-color --tail 100
           sudo journalctl -u sentinel-agent --no-pager -n 30
