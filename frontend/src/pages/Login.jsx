@@ -20,6 +20,7 @@ export default function Login() {
     const messages = {
       google_not_configured: 'Google sign-in is not configured. Use email sign-in or create an account.',
       github_not_configured: 'GitHub sign-in is not configured. Use email sign-in or create an account.',
+      email_in_use: 'An account already exists for this email. Sign in the way you first signed up.',
       google_auth: 'Google sign-in could not finish. Use email sign-in, or check backend network access.',
       github_auth: 'GitHub sign-in could not finish. Use email sign-in, or check backend network access.'
     };

@@ -149,4 +149,6 @@ Tables are created on startup. If a configured database is unreachable, the back
 4. Set `FRONTEND_ORIGIN` on the backend to the dashboard's address.
 5. Point each agent's `SENTINEL_URL` at the backend.
 
-**`NODE_ENV=production` is essential.** In development mode, a wrong password resets the account's password and signs in, which is unsafe on a public server. Leave Google and GitHub sign-in off for now, because sign-up does not yet verify email ownership.
+**Always set `NODE_ENV=production` and your own `JWT_SECRET` and `SESSION_SECRET` on a public server.** The built-in secrets are in this public repository, and development mode signs people in to a shared demo account when a Google or GitHub sign-in fails.
+
+An email address belongs to one sign-in method. Someone who signed up with a password cannot later use Google or GitHub with the same email, or the other way round. Sign-up does not send a verification email yet.
