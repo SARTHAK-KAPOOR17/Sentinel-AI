@@ -12,6 +12,9 @@ import authRoutes from './routes/authRoutes.js';
 import { closeDatabase, initializeDatabase } from './config/db.js';
 import { verifySocketToken } from './middleware/auth.js';
 import { authenticate } from './middleware/authMiddleware.js';
+import { deleteReadingsOlderThan } from './models/serverModel.js';
+import { createDashboardRouter, createIngestRouter } from './routes/monitoringRoutes.js';
+import { getDashboard } from './services/monitoringService.js';
 
 dotenv.config();
 
@@ -91,6 +94,8 @@ app.get('/health', (_req, res) => {
   res.json({ success: true, service: 'sentinel-ai-api' });
 });
 
+app.use('/ingest', createIngestRouter(emitDashboard));
+
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', uptimeSeconds: Math.round(process.uptime()) });
 });
@@ -98,6 +103,8 @@ app.get('/api/health', (_req, res) => {
 app.get('/api/me', (req, res) => {
   res.json({ success: true, user: req.user });
 });
+
+app.use('/api', createDashboardRouter(emitDashboard));
 
 app.use((err, _req, res, _next) => {
   if (err.status >= 400 && err.status < 500) {
@@ -107,9 +114,45 @@ app.use((err, _req, res, _next) => {
   return res.status(500).json({ success: false, message: 'Internal server error' });
 });
 
+const roomFor = (userId) => `user:${userId}`;
+
+// Sends a user's current state to that user's open dashboards only.
+async function emitDashboard(userId) {
+  const room = roomFor(userId);
+  if (!io.sockets.adapter.rooms.has(room)) return;
+  try {
+    io.to(room).emit('telemetryUpdate', await getDashboard(userId));
+  } catch (error) {
+    console.error('Unable to send live update:', error.message);
+  }
+}
+
 io.use(verifySocketToken);
 
+io.on('connection', (socket) => {
+  const userId = Number(socket.user.sub);
+  socket.join(roomFor(userId));
+  emitDashboard(userId);
+});
+
 await initializeDatabase();
+
+// A server going silent sends nothing, so offline status needs a timer.
+setInterval(() => {
+  const userIds = new Set([...io.sockets.sockets.values()].map((socket) => Number(socket.user.sub)));
+  userIds.forEach(emitDashboard);
+}, 10 * 1000);
+
+const retentionDays = Number(process.env.TELEMETRY_RETENTION_DAYS || 30);
+async function removeOldReadings() {
+  try {
+    await deleteReadingsOlderThan(retentionDays);
+  } catch (error) {
+    console.error('Unable to delete old telemetry:', error.message);
+  }
+}
+await removeOldReadings();
+setInterval(removeOldReadings, 60 * 60 * 1000);
 
 httpServer.on('error', async (err) => {
   console.error(err.code === 'EADDRINUSE' ? `Port ${port} is already in use. Stop the other process first.` : err);
