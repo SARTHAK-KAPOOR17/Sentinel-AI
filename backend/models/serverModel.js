@@ -12,6 +12,11 @@ export async function createServer({ userId, name, role, environment, apiKeyHash
   return result.rows[0];
 }
 
+export async function findServerByName(userId, name) {
+  const result = await db.query(`SELECT ${SERVER_COLUMNS} FROM servers WHERE user_id = $1 AND name = $2`, [userId, name]);
+  return result.rows[0] || null;
+}
+
 export async function deleteServer(userId, serverId) {
   const result = await db.query('DELETE FROM servers WHERE id = $1 AND user_id = $2 RETURNING id', [serverId, userId]);
   return result.rows.length > 0;

@@ -31,6 +31,7 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?Copy .env.example to .env and fill it in}
       FRONTEND_ORIGIN: ${APP_URL:-http://localhost:8080}
       TELEMETRY_RETENTION_DAYS: ${TELEMETRY_RETENTION_DAYS:-30}
+      DEMO_LOGIN: ${DEMO_LOGIN:-false}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_CALLBACK_URL: ${APP_URL:-http://localhost:8080}/auth/google/callback

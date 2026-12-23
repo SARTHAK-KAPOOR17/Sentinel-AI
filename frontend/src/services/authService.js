@@ -76,6 +76,17 @@ export async function signupWithJwt({ name, email, password }) {
   return data;
 }
 
+export async function isDemoAvailable() {
+  const data = await requestJson(`${AUTH_URL}/options`).catch(() => ({}));
+  return data.demo === true;
+}
+
+export async function loginToDemo() {
+  const data = await requestJson(`${AUTH_URL}/demo`, { method: 'POST' });
+  setStoredToken(data.token);
+  return data;
+}
+
 export function logout() {
   clearStoredToken();
   return requestJson(`${AUTH_URL}/logout`, {

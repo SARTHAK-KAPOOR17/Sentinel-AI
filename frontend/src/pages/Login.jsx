@@ -3,14 +3,20 @@ import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import AnimatedBackground from '../components/AnimatedBackground';
 import AuthContext from '../context/AuthContext';
+import { isDemoAvailable } from '../services/authService.js';
 
 export default function Login() {
   const [mode, setMode] = useState('signin');
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { googleLogin, githubLogin, loginWithJwt, signupWithJwt } = useContext(AuthContext);
+  const [demoAvailable, setDemoAvailable] = useState(false);
+  const { googleLogin, githubLogin, loginWithJwt, loginToDemo, signupWithJwt } = useContext(AuthContext);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    isDemoAvailable().then(setDemoAvailable);
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -67,6 +73,18 @@ export default function Login() {
     setFormError('');
   };
 
+  const handleDemo = async () => {
+    setFormError('');
+    setIsSubmitting(true);
+    try {
+      await loginToDemo();
+      navigate('/dashboard', { replace: true });
+    } catch (error) {
+      setFormError(error.message || 'Unable to open the demo. Please try again.');
+      setIsSubmitting(false);
+    }
+  };
+
   const handleOAuthLogin = async (providerLogin) => {
     setFormError('');
     try {
@@ -115,6 +133,17 @@ export default function Login() {
                 <p className="mt-1 text-sm leading-6 text-slate-400">{mode === 'signup' ? 'Set up your secure workspace access in a few seconds.' : 'Sign in to view your workspace and security insights.'}</p>
               </div>
             </div>
+            {demoAvailable && (
+              <button
+                type="button"
+                onClick={handleDemo}
+                disabled={isSubmitting}
+                className="w-full rounded-[1.75rem] border border-emerald-300/40 bg-emerald-400/10 px-5 py-4 text-left transition duration-300 hover:border-emerald-300/70 hover:bg-emerald-400/20 focus:outline-none focus:ring-2 focus:ring-emerald-300/40 disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                <span className="block text-sm font-semibold leading-6 text-emerald-100">View the live demo</span>
+                <span className="block text-xs text-slate-300">See real servers without an account. Read-only.</span>
+              </button>
+            )}
             <button onClick={() => handleOAuthLogin(googleLogin)} type="button" className="auth-oauth-button group flex w-full items-center justify-between gap-4 rounded-[1.75rem] border border-cyan-300/25 bg-slate-950/35 px-5 py-4 text-left text-slate-100 shadow-[0_18px_90px_rgba(56,189,248,0.12)] transition duration-300 hover:-translate-y-0.5 hover:border-cyan-300/60 hover:bg-slate-900/45 hover:shadow-[0_24px_120px_rgba(56,189,248,0.24)] focus:outline-none focus:ring-2 focus:ring-cyan-300/40">
               <span className="auth-provider-icon flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-slate-950 shadow-sm">
                 <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" xmlns="http://www.w3.org/2000/svg">

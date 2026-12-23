@@ -14,9 +14,10 @@ import { verifySocketToken } from './middleware/auth.js';
 import { authenticate } from './middleware/authMiddleware.js';
 import { deleteReadingsOlderThan } from './models/serverModel.js';
 import { createDashboardRouter, createIngestRouter } from './routes/monitoringRoutes.js';
+import { getDemoUser, isDemoEnabled, readOnlyForDemo } from './services/demoService.js';
 import { getDashboard } from './services/monitoringService.js';
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 const app = express();
 const port = Number(process.env.PORT || 5001);
@@ -88,7 +89,7 @@ app.use(passport.initialize());
 app.use(passport.session());
 app.use(express.json());
 app.use('/auth', authRoutes);
-app.use('/api', authenticate);
+app.use('/api', authenticate, readOnlyForDemo);
 
 app.get('/health', (_req, res) => {
   res.json({ success: true, service: 'sentinel-ai-api' });
@@ -136,6 +137,9 @@ io.on('connection', (socket) => {
 });
 
 await initializeDatabase();
+if (isDemoEnabled()) {
+  await getDemoUser();
+}
 
 // A server going silent sends nothing, so offline status needs a timer.
 setInterval(() => {

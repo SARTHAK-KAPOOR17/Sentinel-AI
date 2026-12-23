@@ -4,7 +4,7 @@ import { Strategy as GitHubStrategy } from 'passport-github2';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { findOrCreateGithubUser, findOrCreateGoogleUser, findUserById } from '../services/authService.js';
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 export const isGoogleOAuthConfigured = Boolean(
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET

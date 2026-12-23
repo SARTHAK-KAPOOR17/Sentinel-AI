@@ -2,12 +2,14 @@ import express from 'express';
 import passport from 'passport';
 import { isGithubOAuthConfigured, isGoogleOAuthConfigured } from '../config/passport.js';
 import {
+  demoLogin,
   developmentOAuthFallback,
   finishOAuthLogin,
   githubCallback,
   googleCallback,
   login,
   logout,
+  options,
   profile,
   signup
 } from '../controllers/authController.js';
@@ -47,6 +49,8 @@ router.get('/me', authenticate, profile);
 router.post('/signup', signup);
 router.post('/login', login);
 router.post('/logout', logout);
+router.get('/options', options);
+router.post('/demo', demoLogin);
 
 router.get('/google', (req, res, next) => {
   if (!isGoogleOAuthConfigured) {

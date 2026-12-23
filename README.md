@@ -10,6 +10,7 @@ Sentinel AI monitors real machines. A small Python agent on each machine reports
 - **Offline detection** when an agent stops reporting.
 - **Explainable risk score** showing which resource caused it and what to do.
 - **Live dashboard** with history charts, alerts, a what-if test and PDF reports.
+- **Public demo.** An optional read-only demo lets visitors look around without an account.
 - **Private accounts.** Users see only their own servers. Sign in with email and password, or optionally Google or GitHub.
 
 ## Architecture
@@ -94,7 +95,7 @@ npm test --prefix backend
 
 The tests start the real server with a temporary in-memory database.
 
-On every pull request, [GitHub Actions](.github/workflows/docker.yml) also builds the containers, reports the test machine with the real agent, and checks that the data survives replacing every container.
+On every pull request, [GitHub Actions](.github/workflows/docker.yml) also builds the containers, reports the test machine with the real agent, and checks that the data survives replacing every container. It also runs the deployment script on clean Ubuntu machines.
 
 ## Risk score
 
@@ -156,6 +157,7 @@ Without Docker, put these in `backend/.env`. Docker Compose sets them from the r
 | `DATABASE_URL` | unset | PostgreSQL connection string |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | unset | Alternative to `DATABASE_URL` |
 | `DB_SSL` | `false` | Set to `true` if the database requires SSL |
+| `DEMO_LOGIN` | `false` | `true` lets visitors open a read-only demo account |
 | `OFFLINE_AFTER_SECONDS` | `40` | Silence before a server counts as offline |
 | `TELEMETRY_RETENTION_DAYS` | `30` | Older readings are deleted |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` | unset | Optional Google sign-in |
@@ -165,7 +167,7 @@ Tables are created on startup. If a configured database is unreachable, the back
 
 ## Deploy
 
-**On your own server,** use Docker Compose. Set `APP_URL` to the public address and put a reverse proxy that provides HTTPS, such as Caddy, in front of port 8080.
+**On your own server,** one script installs everything, with HTTPS and a live demo. See the [deployment guide](docs/deploy.md).
 
 **On hosting services,** run the parts separately:
 

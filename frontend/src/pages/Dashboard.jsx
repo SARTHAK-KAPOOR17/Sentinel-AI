@@ -126,6 +126,7 @@ function WhatIfPanel({ server }) {
 
 export default function Dashboard() {
   const { user, logout } = useAuth();
+  const isDemo = user?.role === 'demo';
   const navigate = useNavigate();
   const [{ servers, alerts, summary }, setDashboard] = useState(EMPTY_DASHBOARD);
   const [selectedId, setSelectedId] = useState('');
@@ -248,14 +249,18 @@ export default function Dashboard() {
           <div>
             <p className="eyebrow">Sentinel AI Command Center</p>
             <h1>Server health, live</h1>
-            <p className="hero-copy">Real readings from your machines, scored for risk, with alerts when something needs attention.</p>
+            <p className="hero-copy">
+              {isDemo
+                ? 'You are viewing the read-only demo. Create an account to monitor your own servers.'
+                : 'Real readings from your machines, scored for risk, with alerts when something needs attention.'}
+            </p>
           </div>
           <div className="topbar-actions">
             <div className={`connection ${connected ? 'online' : ''}`}>
               <span />
               {connected ? 'Live' : 'Disconnected'}
             </div>
-            <button type="button" className="report-button" onClick={() => setAdding(true)}>Add server</button>
+            {isDemo ? null : <button type="button" className="report-button" onClick={() => setAdding(true)}>Add server</button>}
             <button type="button" className="report-button" onClick={handleDownloadReport} disabled={!hasData}>Download PDF report</button>
             <button type="button" className="logout-button" onClick={handleLogout}>Sign out</button>
           </div>
@@ -264,7 +269,8 @@ export default function Dashboard() {
         {error ? <div className="error-banner" role="alert">{error}</div> : null}
         {loading ? <p className="muted">Loading servers...</p> : null}
         {issuedKey ? <ServerKeyPanel issued={issuedKey} onClose={() => setIssuedKey(null)} /> : null}
-        {adding || (!loading && !error && !servers.length && !issuedKey) ? (
+        {isDemo && !loading && !error && !servers.length ? <p className="muted">No demo servers are connected yet.</p> : null}
+        {!isDemo && (adding || (!loading && !error && !servers.length && !issuedKey)) ? (
           <AddServerPanel onAdded={handleAdded} onCancel={servers.length ? () => setAdding(false) : null} />
         ) : null}
 
@@ -345,10 +351,10 @@ export default function Dashboard() {
                     </>
                   ) : null}
 
-                  <div className="server-actions">
+                  {isDemo ? null : <div className="server-actions">
                     <button type="button" onClick={handleReplaceKey}>Replace API key</button>
                     <button type="button" className="danger" onClick={handleRemove}>Delete server</button>
-                  </div>
+                  </div>}
                 </section>
               </div>
 

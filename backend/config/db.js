@@ -3,7 +3,7 @@ import { mkdirSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 // With DATABASE_URL or DB_HOST set we use that PostgreSQL server. Without them,
 // local development uses PGlite: real PostgreSQL embedded in the Node process,

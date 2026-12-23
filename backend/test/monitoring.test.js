@@ -48,6 +48,7 @@ before(async () => {
       DATABASE_URL: '',
       DB_HOST: '',
       PGLITE_DIR: 'memory://',
+      DEMO_LOGIN: 'true',
       OFFLINE_AFTER_SECONDS: '2'
     },
     stdio: ['ignore', 'pipe', 'inherit']
@@ -148,4 +149,21 @@ test('replacing a key or deleting a server cuts off the old key', async () => {
   assert.equal((await call('DELETE', `/api/servers/${id}`, { token })).status, 200);
   assert.equal((await ingest(rotated, [READING])).status, 401);
   assert.equal((await call('GET', '/api/servers/not-an-id', { token })).status, 404);
+});
+
+test('a demo visitor can look but not change anything', async () => {
+  const { status, data } = await call('POST', '/auth/demo');
+  assert.equal(status, 200);
+  const { token } = data;
+  const owner = await signUp('demo-neighbour');
+  const { id } = await addServer(owner);
+
+  assert.deepEqual((await call('GET', '/api/dashboard', { token })).data.servers, []);
+  assert.equal((await call('POST', '/api/predict', { token, body: { cpu: 95, ram: 50, disk: 40 } })).status, 200);
+  for (const [method, url] of [['POST', '/api/servers'], ['POST', `/api/servers/${id}/rotate-key`], ['DELETE', `/api/servers/${id}`]]) {
+    assert.equal((await call(method, url, { token, body: { name: 'web-1' } })).status, 403);
+  }
+  const takeover = { name: 'Taker', email: 'demo@sentinel.local', password: 'test-password-1' };
+  assert.equal((await call('POST', '/auth/signup', { body: takeover })).status, 409);
+  assert.equal((await call('POST', '/auth/login', { body: takeover })).status, 401);
 });
