@@ -40,26 +40,10 @@ export async function createGoogleUser(name, email, googleId, provider, picture,
   return result.rows[0];
 }
 
-export async function updateUserGoogleProfile(id, googleId, provider, picture, isVerified = true) {
-  const result = await db.query(
-    'UPDATE users SET google_id = $1, provider = $2, picture = COALESCE($3, picture), is_verified = $4, updated_at = NOW() WHERE id = $5 RETURNING id, name, email, role, provider, picture, google_id, github_id, is_verified, created_at, updated_at',
-    [googleId, provider, picture, isVerified, id]
-  );
-  return result.rows[0];
-}
-
 export async function createGithubUser(name, email, githubId, provider, picture, isVerified = true, role = 'viewer') {
   const result = await db.query(
     'INSERT INTO users (name, email, password, github_id, provider, picture, role, is_verified) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, name, email, role, provider, picture, google_id, github_id, is_verified, created_at, updated_at',
     [name, email, null, githubId, provider, picture, role, isVerified]
-  );
-  return result.rows[0];
-}
-
-export async function updateUserGithubProfile(id, githubId, provider, picture, isVerified = true) {
-  const result = await db.query(
-    'UPDATE users SET github_id = $1, provider = $2, picture = COALESCE($3, picture), is_verified = $4, updated_at = NOW() WHERE id = $5 RETURNING id, name, email, role, provider, picture, google_id, github_id, is_verified, created_at, updated_at',
-    [githubId, provider, picture, isVerified, id]
   );
   return result.rows[0];
 }

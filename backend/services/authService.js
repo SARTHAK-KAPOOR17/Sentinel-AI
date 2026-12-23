@@ -6,9 +6,7 @@ import {
   findUserByGithubId,
   findUserByGoogleId,
   findUserById,
-  updateUserPassword,
-  updateUserGithubProfile,
-  updateUserGoogleProfile
+  updateUserPassword
 } from '../models/userModel.js';
 import crypto from 'crypto';
 
@@ -18,6 +16,7 @@ const PASSWORD_ALGORITHM = 'pbkdf2_sha256';
 const PASSWORD_ITERATIONS = 120000;
 const PASSWORD_KEY_LENGTH = 32;
 const PASSWORD_DIGEST = 'sha256';
+const EMAIL_IN_USE_MESSAGE = 'An account already exists for this email. Sign in the way you first signed up.';
 
 function normalizeEmail(email = '') {
   return String(email).trim().toLowerCase();
@@ -81,15 +80,13 @@ export async function registerCredentialUser({ name, email, password }) {
     return { success: false, status: 400, message: errors[0] };
   }
 
-  const existingUser = await findUserByEmail(normalizedEmail);
-  if (existingUser?.password) {
-    return { success: false, status: 409, message: 'An account already exists for this email. Sign in instead.' };
+  // Any existing account blocks sign-up, including Google and GitHub ones:
+  // typing an email address does not prove that you own it.
+  if (await findUserByEmail(normalizedEmail)) {
+    return { success: false, status: 409, message: EMAIL_IN_USE_MESSAGE };
   }
 
-  const passwordHash = hashPassword(password);
-  const user = existingUser
-    ? await updateUserPassword(existingUser.id, passwordHash)
-    : await createCredentialUser(String(name).trim(), normalizedEmail, passwordHash, 'operator');
+  const user = await createCredentialUser(String(name).trim(), normalizedEmail, hashPassword(password), 'operator');
 
   return { success: true, user: publicUser(user) };
 }
@@ -101,42 +98,8 @@ export async function authenticateCredentialUser({ email, password }) {
   }
 
   const user = await findUserByEmail(normalizedEmail);
-  if (!user) {
-    return {
-      success: false,
-      status: 401,
-      message: 'Invalid email or password.'
-    };
-  }
-
-  const allowDevelopmentRecovery = process.env.NODE_ENV !== 'production' && process.env.JWT_DEMO_RECOVERY !== 'false';
-
-  if (!user.password && allowDevelopmentRecovery) {
-    const passwordHash = hashPassword(password);
-    const recoveredUser = await updateUserPassword(user.id, passwordHash);
-    return { success: true, user: publicUser(recoveredUser) };
-  }
-
-  if (!user.password) {
-    return {
-      success: false,
-      status: 401,
-      message: 'Invalid email or password.'
-    };
-  }
-
-  if (!verifyPassword(password, user.password)) {
-    if (allowDevelopmentRecovery) {
-      const passwordHash = hashPassword(password);
-      const recoveredUser = await updateUserPassword(user.id, passwordHash);
-      return { success: true, user: publicUser(recoveredUser) };
-    }
-
-    return {
-      success: false,
-      status: 401,
-      message: 'Invalid email or password.'
-    };
+  if (!user?.password || !verifyPassword(password, user.password)) {
+    return { success: false, status: 401, message: 'Invalid email or password.' };
   }
 
   if (!String(user.password).startsWith(`${PASSWORD_ALGORITHM}$`)) {
@@ -147,15 +110,16 @@ export async function authenticateCredentialUser({ email, password }) {
   return { success: true, user: publicUser(user) };
 }
 
+// Both return null when another account already uses the email. Attaching to it
+// would let whoever registered the address first share the account.
 export async function findOrCreateGoogleUser({ googleId, name, email, picture, isVerified }) {
   const userByGoogleId = await findUserByGoogleId(googleId);
   if (userByGoogleId) {
     return userByGoogleId;
   }
 
-  const existingUser = await findUserByEmail(email);
-  if (existingUser) {
-    return updateUserGoogleProfile(existingUser.id, googleId, 'google', picture, isVerified);
+  if (await findUserByEmail(email)) {
+    return null;
   }
 
   return createGoogleUser(name, email, googleId, 'google', picture, isVerified, 'viewer');
@@ -167,9 +131,8 @@ export async function findOrCreateGithubUser({ githubId, name, email, picture, i
     return userByGithubId;
   }
 
-  const existingUser = await findUserByEmail(email);
-  if (existingUser) {
-    return updateUserGithubProfile(existingUser.id, githubId, 'github', picture, isVerified);
+  if (await findUserByEmail(email)) {
+    return null;
   }
 
   return createGithubUser(name, email, githubId, 'github', picture, isVerified, 'viewer');

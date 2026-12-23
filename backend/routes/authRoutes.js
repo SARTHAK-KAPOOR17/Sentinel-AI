@@ -19,7 +19,7 @@ const frontendLoginUrl = `${frontendOrigin}/`;
 
 function oauthCallback(provider) {
   return (req, res, next) => {
-    passport.authenticate(provider, { session: true }, async (error, user) => {
+    passport.authenticate(provider, { session: true }, async (error, user, info) => {
       if (error) {
         try {
           return await developmentOAuthFallback(req, res, provider, error);
@@ -29,7 +29,7 @@ function oauthCallback(provider) {
       }
 
       if (!user) {
-        return res.redirect(`${frontendLoginUrl}?error=${provider}_auth`);
+        return res.redirect(`${frontendLoginUrl}?error=${info?.code === 'email_in_use' ? 'email_in_use' : `${provider}_auth`}`);
       }
 
       return req.login(user, (loginError) => {

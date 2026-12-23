@@ -42,7 +42,7 @@ if (isGoogleOAuthConfigured) {
             isVerified: profile.emails?.[0]?.verified !== false
           });
 
-          return done(null, user);
+          return user ? done(null, user) : done(null, false, { code: 'email_in_use' });
         } catch (error) {
           return done(error);
         }
@@ -72,7 +72,7 @@ if (isGithubOAuthConfigured) {
             isVerified: true
           });
 
-          return done(null, user);
+          return user ? done(null, user) : done(null, false, { code: 'email_in_use' });
         } catch (error) {
           return done(error);
         }
