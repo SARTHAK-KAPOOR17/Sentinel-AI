@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import AnimatedBackground from '../components/AnimatedBackground';
 import AuthContext from '../context/AuthContext';
 import { getSignInOptions } from '../services/authService.js';
@@ -266,6 +266,9 @@ export default function Login() {
                 </button>
               </p>
             </form>
+            <p className="text-center">
+              <Link to="/privacy" className="text-slate-400 transition hover:text-slate-200">Privacy</Link>
+            </p>
           </div>
         </motion.div>
       </div>
