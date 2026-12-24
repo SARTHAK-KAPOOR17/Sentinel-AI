@@ -104,6 +104,14 @@ The tests start the real server with a temporary in-memory database.
 
 On every pull request, [GitHub Actions](.github/workflows/tests.yml) runs these tests on Node.js 20 and 26. A [second workflow](.github/workflows/docker.yml) builds the containers, reports the test machine with the real agent, and checks that the data survives replacing every container. It also runs the deployment script on clean Ubuntu machines.
 
+### Load test
+
+```bash
+npm run load-test
+```
+
+With 100 signed-in users at once, the app answers about 850 dashboard requests per second on a laptop, 99% of them within about 160 ms and none failing. The [load test report](docs/load-test.md) explains how this is measured, and the bug it uncovered.
+
 ## Risk score
 
 ![Risk checks explaining how a server's score was worked out, beside the risk radar](docs/images/risk-score.webp)
