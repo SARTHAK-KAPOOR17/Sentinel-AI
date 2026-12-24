@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
+import Privacy from './pages/Privacy';
 import { useAuth } from './hooks/useAuth';
 
 function HomeRoute() {
@@ -32,6 +33,7 @@ export default function AppRoutes() {
     <Routes>
       <Route path="/" element={<HomeRoute />} />
       <Route path="/login" element={<Navigate to="/" replace />} />
+      <Route path="/privacy" element={<Privacy />} />
       <Route
         path="/dashboard"
         element={
