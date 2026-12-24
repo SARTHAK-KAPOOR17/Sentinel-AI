@@ -5,6 +5,8 @@
 
 Sentinel AI monitors real machines. A small Python agent on each machine reports CPU, RAM, disk, network and temperature. The backend stores the readings in PostgreSQL, scores each machine's risk, and streams the result to a live React dashboard.
 
+**[Open the live demo](https://sentinel-sarthak.malaysiawest.cloudapp.azure.com)** and choose *View the live demo*. It shows the readings of the server it runs on, and needs no account.
+
 ![Dashboard showing a Windows workstation with a memory warning, its current readings and history charts](docs/images/dashboard.webp)
 
 ## Features
