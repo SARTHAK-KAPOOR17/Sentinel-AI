@@ -76,9 +76,9 @@ export async function signupWithJwt({ name, email, password }) {
   return data;
 }
 
-export async function isDemoAvailable() {
-  const data = await requestJson(`${AUTH_URL}/options`).catch(() => ({}));
-  return data.demo === true;
+// Which of demo, google and github this site offers. Email sign-in always works.
+export function getSignInOptions() {
+  return requestJson(`${AUTH_URL}/options`).catch(() => ({}));
 }
 
 export async function loginToDemo() {

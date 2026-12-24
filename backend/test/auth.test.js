@@ -8,6 +8,8 @@ Object.assign(process.env, {
   DB_HOST: '',
   PGLITE_DIR: 'memory://',
   FRONTEND_ORIGIN: 'http://dashboard.test',
+  GOOGLE_CLIENT_ID: '',
+  GOOGLE_CLIENT_SECRET: '',
   GITHUB_CLIENT_ID: 'test-id',
   GITHUB_CLIENT_SECRET: 'test-secret'
 });
@@ -86,6 +88,14 @@ test('the demo is off unless it is switched on', async () => {
   await demoLogin({}, res);
   assert.equal(response.code, 404);
   assert.equal(response.token, undefined);
+});
+
+test('the sign-in page is told only about sign-in methods that are set up', async () => {
+  let body;
+  const { options } = await import('../controllers/authController.js');
+  delete process.env.DEMO_LOGIN;
+  options({}, { json: (value) => { body = value; } });
+  assert.deepEqual(body, { success: true, demo: false, google: false, github: true });
 });
 
 test('the GitHub callback signs in new users and refuses an email already in use', async () => {

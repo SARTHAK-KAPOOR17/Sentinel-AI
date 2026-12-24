@@ -3,19 +3,19 @@ import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import AnimatedBackground from '../components/AnimatedBackground';
 import AuthContext from '../context/AuthContext';
-import { isDemoAvailable } from '../services/authService.js';
+import { getSignInOptions } from '../services/authService.js';
 
 export default function Login() {
   const [mode, setMode] = useState('signin');
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [demoAvailable, setDemoAvailable] = useState(false);
+  const [available, setAvailable] = useState({});
   const { googleLogin, githubLogin, loginWithJwt, loginToDemo, signupWithJwt } = useContext(AuthContext);
   const navigate = useNavigate();
 
   useEffect(() => {
-    isDemoAvailable().then(setDemoAvailable);
+    getSignInOptions().then(setAvailable);
   }, []);
 
   useEffect(() => {
@@ -133,7 +133,7 @@ export default function Login() {
                 <p className="mt-1 text-sm leading-6 text-slate-400">{mode === 'signup' ? 'Set up your secure workspace access in a few seconds.' : 'Sign in to view your workspace and security insights.'}</p>
               </div>
             </div>
-            {demoAvailable && (
+            {available.demo && (
               <button
                 type="button"
                 onClick={handleDemo}
@@ -144,37 +144,43 @@ export default function Login() {
                 <span className="block text-xs text-slate-300">See real servers without an account. Read-only.</span>
               </button>
             )}
-            <button onClick={() => handleOAuthLogin(googleLogin)} type="button" className="auth-oauth-button group flex w-full items-center justify-between gap-4 rounded-[1.75rem] border border-cyan-300/25 bg-slate-950/35 px-5 py-4 text-left text-slate-100 shadow-[0_18px_90px_rgba(56,189,248,0.12)] transition duration-300 hover:-translate-y-0.5 hover:border-cyan-300/60 hover:bg-slate-900/45 hover:shadow-[0_24px_120px_rgba(56,189,248,0.24)] focus:outline-none focus:ring-2 focus:ring-cyan-300/40">
-              <span className="auth-provider-icon flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-slate-950 shadow-sm">
-                <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M23.2 12.1c0-.8-.1-1.6-.2-2.4H12v4.5h6.3c-.3 1.8-1.5 3.2-3.2 4v3.3h5.2c3-2.8 4.7-6.8 4.7-9.4z" fill="#4285F4" />
-                  <path d="M12 24c3.2 0 5.8-1 7.7-2.7l-5.2-3.3c-1.4.9-3.2 1.4-5.1 1.4-3.9 0-7.2-2.6-8.4-6.2H.6v3.9C2.6 20.8 7 24 12 24z" fill="#34A853" />
-                  <path d="M3.6 14.2c-.2-.6-.4-1.2-.4-1.8s.1-1.2.4-1.8V6.7H.6A12 12 0 0 0 0 12c0 1.9.5 3.8 1.6 5.3l3-3.1z" fill="#FBBC05" />
-                  <path d="M12 4.8c2 0 3.7.7 4.9 2.1l3.7-3.7C17.8.9 15.2 0 12 0 7 0 2.6 3.2.6 8.3l3 3.1C4.8 7.5 8.1 4.8 12 4.8z" fill="#EA4335" />
-                </svg>
-              </span>
-              <span className="flex-1">
-                <span className="block text-sm font-semibold leading-6">Continue with Google</span>
-                <span className="block text-xs text-slate-400">Sign in securely with Google</span>
-              </span>
-            </button>
+            {available.google && (
+              <button onClick={() => handleOAuthLogin(googleLogin)} type="button" className="auth-oauth-button group flex w-full items-center justify-between gap-4 rounded-[1.75rem] border border-cyan-300/25 bg-slate-950/35 px-5 py-4 text-left text-slate-100 shadow-[0_18px_90px_rgba(56,189,248,0.12)] transition duration-300 hover:-translate-y-0.5 hover:border-cyan-300/60 hover:bg-slate-900/45 hover:shadow-[0_24px_120px_rgba(56,189,248,0.24)] focus:outline-none focus:ring-2 focus:ring-cyan-300/40">
+                <span className="auth-provider-icon flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-slate-950 shadow-sm">
+                  <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M23.2 12.1c0-.8-.1-1.6-.2-2.4H12v4.5h6.3c-.3 1.8-1.5 3.2-3.2 4v3.3h5.2c3-2.8 4.7-6.8 4.7-9.4z" fill="#4285F4" />
+                    <path d="M12 24c3.2 0 5.8-1 7.7-2.7l-5.2-3.3c-1.4.9-3.2 1.4-5.1 1.4-3.9 0-7.2-2.6-8.4-6.2H.6v3.9C2.6 20.8 7 24 12 24z" fill="#34A853" />
+                    <path d="M3.6 14.2c-.2-.6-.4-1.2-.4-1.8s.1-1.2.4-1.8V6.7H.6A12 12 0 0 0 0 12c0 1.9.5 3.8 1.6 5.3l3-3.1z" fill="#FBBC05" />
+                    <path d="M12 4.8c2 0 3.7.7 4.9 2.1l3.7-3.7C17.8.9 15.2 0 12 0 7 0 2.6 3.2.6 8.3l3 3.1C4.8 7.5 8.1 4.8 12 4.8z" fill="#EA4335" />
+                  </svg>
+                </span>
+                <span className="flex-1">
+                  <span className="block text-sm font-semibold leading-6">Continue with Google</span>
+                  <span className="block text-xs text-slate-400">Sign in securely with Google</span>
+                </span>
+              </button>
+            )}
 
-            <button onClick={() => handleOAuthLogin(githubLogin)} type="button" className="auth-oauth-button group flex w-full items-center justify-between gap-4 rounded-[1.75rem] border border-cyan-300/25 bg-slate-950/35 px-5 py-4 text-left text-slate-100 shadow-[0_18px_90px_rgba(56,189,248,0.12)] transition duration-300 hover:-translate-y-0.5 hover:border-cyan-300/60 hover:bg-slate-950/35 hover:shadow-[0_24px_120px_rgba(56,189,248,0.24)] focus:outline-none focus:ring-2 focus:ring-cyan-300/40">
-              <span className="auth-provider-icon flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-950 text-white shadow-[0_12px_50px_rgba(15,23,42,0.65)]">
-                <svg viewBox="0 0 24 24" className="h-8 w-8" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2.2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.2-1.7-1.2-1.7-1-.7.1-.7.1-.7 1.1.1 1.7 1.1 1.7 1.1 1 .1 1.6.7 1.9 1.2.1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.4-5.5-6.4 0-1.4.5-2.5 1.2-3.4-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.4 1.2.9-.2 1.9-.3 2.8-.3s1.9.1 2.8.3c2.4-1.5 3.4-1.2 3.4-1.2.6 1.6.2 2.8.1 3.1.8.9 1.2 2 1.2 3.4 0 5-2.8 6.1-5.5 6.4.4.3.8 1 .8 2.1v3.1c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.7 18.3.5 12 .5z" />
-                </svg>
-              </span>
-              <span className="flex-1">
-                <span className="block text-sm font-semibold leading-6">Continue with GitHub</span>
-                <span className="block text-xs text-slate-400">Sign in securely with GitHub</span>
-              </span>
-            </button>
-            <div className="flex items-center justify-center gap-3 text-xs uppercase tracking-[0.35em] text-slate-500">
-              <span className="h-px w-14 bg-white/10" />
-              or
-              <span className="h-px w-14 bg-white/10" />
-            </div>
+            {available.github && (
+              <button onClick={() => handleOAuthLogin(githubLogin)} type="button" className="auth-oauth-button group flex w-full items-center justify-between gap-4 rounded-[1.75rem] border border-cyan-300/25 bg-slate-950/35 px-5 py-4 text-left text-slate-100 shadow-[0_18px_90px_rgba(56,189,248,0.12)] transition duration-300 hover:-translate-y-0.5 hover:border-cyan-300/60 hover:bg-slate-950/35 hover:shadow-[0_24px_120px_rgba(56,189,248,0.24)] focus:outline-none focus:ring-2 focus:ring-cyan-300/40">
+                <span className="auth-provider-icon flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-950 text-white shadow-[0_12px_50px_rgba(15,23,42,0.65)]">
+                  <svg viewBox="0 0 24 24" className="h-8 w-8" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.3.8-.6v-2.2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.2-1.7-1.2-1.7-1-.7.1-.7.1-.7 1.1.1 1.7 1.1 1.7 1.1 1 .1 1.6.7 1.9 1.2.1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.4-5.5-6.4 0-1.4.5-2.5 1.2-3.4-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.4 1.2.9-.2 1.9-.3 2.8-.3s1.9.1 2.8.3c2.4-1.5 3.4-1.2 3.4-1.2.6 1.6.2 2.8.1 3.1.8.9 1.2 2 1.2 3.4 0 5-2.8 6.1-5.5 6.4.4.3.8 1 .8 2.1v3.1c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.7 18.3.5 12 .5z" />
+                  </svg>
+                </span>
+                <span className="flex-1">
+                  <span className="block text-sm font-semibold leading-6">Continue with GitHub</span>
+                  <span className="block text-xs text-slate-400">Sign in securely with GitHub</span>
+                </span>
+              </button>
+            )}
+            {(available.demo || available.google || available.github) && (
+              <div className="flex items-center justify-center gap-3 text-xs uppercase tracking-[0.35em] text-slate-500">
+                <span className="h-px w-14 bg-white/10" />
+                or
+                <span className="h-px w-14 bg-white/10" />
+              </div>
+            )}
 
             <form className="space-y-4" onSubmit={handleSubmit}>
               <div className="grid grid-cols-2 rounded-2xl border border-white/10 bg-slate-950/35 p-1 text-sm font-medium">

@@ -1,3 +1,4 @@
+import { isGithubOAuthConfigured, isGoogleOAuthConfigured } from '../config/passport.js';
 import { AUTH_TOKEN_COOKIE, createAuthToken, getAuthCookieOptions, getClearAuthCookieOptions } from '../services/jwtService.js';
 import {
   authenticateCredentialUser,
@@ -85,7 +86,12 @@ export async function login(req, res) {
 }
 
 export function options(_req, res) {
-  return res.json({ success: true, demo: isDemoEnabled() });
+  return res.json({
+    success: true,
+    demo: isDemoEnabled(),
+    google: isGoogleOAuthConfigured,
+    github: isGithubOAuthConfigured
+  });
 }
 
 export async function demoLogin(_req, res) {
