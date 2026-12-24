@@ -7,10 +7,12 @@
     "start-backend": "npm start --prefix backend",
     "start-all": "concurrently \"npm run start-backend\" \"npm run dev --prefix frontend\"",
     "install:all": "npm install --prefix backend && npm install --prefix frontend",
+    "load-test": "node load-test/run.mjs",
     "gen-data": "python ./ml/generate_dataset.py",
     "train-ml": "python ./ml/train_model.py"
   },
   "devDependencies": {
+    "autocannon": "^9.0.0",
     "concurrently": "^9.0.1"
   },
   "dependencies": {
