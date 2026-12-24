@@ -18,7 +18,7 @@ export async function authenticate(req, res, next) {
   const token = getBearerToken(req) || req.cookies?.[AUTH_TOKEN_COOKIE];
 
   if (!token) {
-    return res.status(401).json({ success: false, message: 'Sign in with Google or GitHub to continue' });
+    return res.status(401).json({ success: false, message: 'Sign in to continue' });
   }
 
   try {
