@@ -1,5 +1,4 @@
 import { memo } from 'react';
-import { motion } from 'framer-motion';
 import { formatMetric, formatTime } from '../utils/format.js';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
@@ -11,11 +10,8 @@ const ThreatRadarPanel = memo(function ThreatRadarPanel({ server, alerts }) {
   ];
 
   return (
-    <motion.aside
-      className="relative overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-slate-950/40 p-6 shadow-[0_45px_120px_rgba(8,30,79,0.45)] ring-1 ring-cyan-400/10 backdrop-blur-[32px]"
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.8, ease: 'easeOut' }}
+    <aside
+      className="relative overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-slate-950/40 p-6 shadow-[0_45px_120px_rgba(8,30,79,0.45)] ring-1 ring-cyan-400/10"
     >
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(56,189,248,0.18),_transparent_30%),radial-gradient(circle_at_bottom_right,_rgba(168,85,247,0.18),_transparent_30%)] opacity-70" />
       <div className="relative space-y-5">
@@ -99,7 +95,7 @@ const ThreatRadarPanel = memo(function ThreatRadarPanel({ server, alerts }) {
           </div>
         </div>
       </div>
-    </motion.aside>
+    </aside>
   );
 });
 

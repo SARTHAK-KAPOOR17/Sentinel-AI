@@ -37,6 +37,10 @@ jobs:
           curl -fsS "$APP/dashboard" | grep -q '<div id="root">'
           curl -fsS "$APP/health" | jq -e .success
           test "$(curl -s -o /dev/null -w '%{http_code}' "$APP/api/dashboard")" = 401
+          curl -fsSI "$APP/dashboard" | grep -qi '^content-security-policy:'
+          # Compressed, also for requests that come through the HTTPS proxy.
+          script=$(curl -fsS "$APP/" | grep -oE '/assets/[^"]+[.]js' | head -n 1)
+          curl -fsS -o /dev/null -D - -H 'Accept-Encoding: gzip' -H 'Via: 1.1 Caddy' "$APP$script" | grep -qi '^content-encoding: gzip'
           curl -fsS "$APP/socket.io/?EIO=4&transport=polling" | grep -q '"websocket"'
           # A WebSocket stays open, so curl is expected to stop at its time limit.
           status=$(curl -s -o /dev/null -w '%{http_code}' --http1.1 --max-time 3 \
@@ -118,6 +122,8 @@ jobs:
           curl -fsS http://127.0.0.1:8080/health > /dev/null
           ! curl -fsS --max-time 3 "http://$(hostname -I | cut -d' ' -f1):8080/health"
           curl -s -o /dev/null -w '%{redirect_url}' http://localhost/ | grep -q '^https://'
+          # Opened by its number, the site sends visitors to its name.
+          test "$(curl -s -o /dev/null -w '%{redirect_url}' -H 'Host: 203.0.113.5' http://localhost/privacy)" = https://localhost/privacy
 
       - name: Update by running it again
         run: |

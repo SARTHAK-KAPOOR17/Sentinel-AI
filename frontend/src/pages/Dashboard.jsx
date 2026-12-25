@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import {
@@ -15,9 +14,6 @@ import {
   YAxis
 } from 'recharts';
 import AddServerPanel, { ServerKeyPanel } from '../components/AddServerPanel.jsx';
-import AnimatedBackground from '../components/AnimatedBackground.jsx';
-import DigitalTwinCard from '../components/DigitalTwinCard.jsx';
-import FloatingAICore from '../components/FloatingAICore.jsx';
 import IncidentReportGenerator from '../components/IncidentReportGenerator.jsx';
 import LiveThinkingConsole from '../components/LiveThinkingConsole.jsx';
 import ThreatRadarPanel from '../components/ThreatRadarPanel.jsx';
@@ -242,9 +238,7 @@ export default function Dashboard() {
   ];
 
   return (
-    <>
-      <AnimatedBackground />
-      <motion.div className="app-shell" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.65, ease: 'easeOut' }}>
+    <div className="app-shell">
         <header className="topbar">
           <div>
             <p className="eyebrow">Sentinel AI Command Center</p>
@@ -414,16 +408,10 @@ export default function Dashboard() {
             </section>
 
             {hasData ? (
-              <>
-                <section className="command-center-grid">
-                  <LiveThinkingConsole activeServer={active} />
-                  <ThreatRadarPanel server={active} alerts={alerts} />
-                </section>
-                <div className="dashboard-hero-grid">
-                  <DigitalTwinCard activeServer={active} />
-                  <FloatingAICore activeServer={active} threatScore={active.risk ?? 0} />
-                </div>
-              </>
+              <section className="command-center-grid">
+                <LiveThinkingConsole activeServer={active} />
+                <ThreatRadarPanel server={active} alerts={alerts} />
+              </section>
             ) : null}
 
             <section className="bottom-grid">
@@ -449,7 +437,6 @@ export default function Dashboard() {
             </section>
           </>
         ) : null}
-      </motion.div>
-    </>
+    </div>
   );
 }

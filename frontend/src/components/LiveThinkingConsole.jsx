@@ -1,46 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
 import { formatTime } from '../utils/format.js';
 
 export default function LiveThinkingConsole({ activeServer }) {
-  const steps = useMemo(
-    () => [
-      { label: 'Check heartbeat', detail: `Last reading received at ${formatTime(activeServer.lastSeen)}.` },
-      ...activeServer.factors.map((factor) => ({
-        label: `Check ${factor.label}`,
-        detail: `${factor.value} gives a risk score of ${factor.score} out of 100.`
-      })),
-      { label: `Result: ${activeServer.status}`, detail: `${activeServer.cause}. ${activeServer.recommendation}` }
-    ],
-    [activeServer]
-  );
-
-  const [index, setIndex] = useState(0);
-
-  useEffect(() => {
-    const interval = window.setInterval(() => {
-      setIndex((current) => (current + 1) % steps.length);
-    }, 1800);
-
-    return () => window.clearInterval(interval);
-  }, [steps.length]);
-
-  const visibleSteps = steps.map((step, stepIndex) => {
-    const hasPassed = stepIndex < index;
-    const isActive = stepIndex === index;
-
-    return {
-      ...step,
-      state: isActive ? 'active' : hasPassed ? 'complete' : 'queued'
-    };
-  });
+  const steps = [
+    { label: 'Check heartbeat', detail: `Last reading received at ${formatTime(activeServer.lastSeen)}.` },
+    ...activeServer.factors.map((factor) => ({
+      label: `Check ${factor.label}`,
+      detail: `${factor.value} gives a risk score of ${factor.score} out of 100.`
+    })),
+    { label: `Result: ${activeServer.status}`, detail: `${activeServer.cause}. ${activeServer.recommendation}` }
+  ];
 
   return (
-    <motion.section
-      className="live-thinking-card relative overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-slate-950/45 p-5 shadow-[0_26px_90px_rgba(8,30,79,0.38)] backdrop-blur-[26px]"
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.9, ease: 'easeOut' }}
+    <section
+      className="live-thinking-card relative overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-slate-950/45 p-5 shadow-[0_26px_90px_rgba(8,30,79,0.38)]"
     >
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_left,_rgba(34,211,238,0.18),_transparent_22%),radial-gradient(circle_at_right,_rgba(168,85,247,0.18),_transparent_22%)] opacity-80" />
       <div className="relative flex flex-wrap items-center justify-between gap-3">
@@ -61,16 +33,11 @@ export default function LiveThinkingConsole({ activeServer }) {
           <span className="h-2 w-2 rounded-full bg-emerald-400" />
         </div>
         <div className="live-thinking-stream">
-          {visibleSteps.map((step, stepIndex) => (
-            <div key={step.label} className={`live-thinking-row ${step.state}`}>
-              <span className="live-thinking-caret">{step.state === 'complete' ? 'ok' : step.state === 'active' ? '>' : '--'}</span>
+          {steps.map((step, stepIndex) => (
+            <div key={step.label} className="live-thinking-row complete">
+              <span className="live-thinking-caret">ok</span>
               <div>
-                <motion.strong
-                  animate={step.state === 'active' ? { opacity: [0.72, 1, 0.72] } : { opacity: 1 }}
-                  transition={{ duration: 1.4, repeat: step.state === 'active' ? Infinity : 0, ease: 'easeInOut' }}
-                >
-                  {step.label}
-                </motion.strong>
+                <strong>{step.label}</strong>
                 <p>{step.detail}</p>
               </div>
               <span className="live-thinking-code">0{stepIndex + 1}</span>
@@ -78,6 +45,6 @@ export default function LiveThinkingConsole({ activeServer }) {
           ))}
         </div>
       </div>
-    </motion.section>
+    </section>
   );
 }
