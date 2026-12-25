@@ -16,17 +16,32 @@ services:
       timeout: 3s
       retries: 10
 
+  # Holds only copies and counters, so it saves nothing to disk. The app keeps
+  # working without it, but then reads everything from the database.
+  cache:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: redis-server --save "" --maxmemory 64mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     build: ./backend
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
+      cache:
+        condition: service_started
     environment:
       DB_HOST: db
       DB_NAME: sentinel_ai
       DB_USER: sentinel
       DB_PASSWORD: ${POSTGRES_PASSWORD}
+      REDIS_URL: redis://cache:6379
       JWT_SECRET: ${JWT_SECRET:?Copy .env.example to .env and fill it in}
       FRONTEND_ORIGIN: ${APP_URL:-http://localhost:8080}
       TELEMETRY_RETENTION_DAYS: ${TELEMETRY_RETENTION_DAYS:-30}

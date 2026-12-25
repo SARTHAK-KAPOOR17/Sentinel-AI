@@ -77,8 +77,8 @@ test('ingestion rejects bad keys, bad data and floods', async () => {
   assert.equal((await ingest(apiKey, [READING])).status, 429);
 
   for (const bad of [{ cpu: 101 }, { cpu: '20' }, { ram: null }, { processes: 1.5 }, { ageSeconds: -5 }]) {
-    await pause(1050);
-    assert.equal((await ingest(apiKey, [{ ...READING, ...bad }])).status, 400, JSON.stringify(bad));
+    const { apiKey: freshKey } = await addServer(token);
+    assert.equal((await ingest(freshKey, [{ ...READING, ...bad }])).status, 400, JSON.stringify(bad));
   }
 });
 

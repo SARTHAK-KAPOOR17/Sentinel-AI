@@ -1,9 +1,13 @@
 import { createHash, randomBytes } from 'crypto';
 import { config } from '../config/env.js';
-import { findServerByKeyHash, listServersWithReadings } from '../models/serverModel.js';
+import { findServerByKeyHash, listServers } from '../models/serverModel.js';
+import { cached, forget } from './cache.js';
+import { getRecentReadings } from './recentReadings.js';
 import { assessRisk } from './riskService.js';
 
-const HISTORY_POINTS = 60;
+// Changes clear these at once. The limit is for the rare case that a change
+// happens in the same instant as a value is being loaded.
+const REMEMBER = 60_000;
 // CPU is averaged over this many readings so a momentary spike is not an alert.
 const CPU_SMOOTHING_POINTS = 6;
 
@@ -16,11 +20,21 @@ export function createApiKey() {
   return { key, keyHash: hash(key) };
 }
 
-export const findServerByApiKey = (key) => findServerByKeyHash(hash(key));
+const listOf = (userId) => `servers:${userId}`;
+const serverWith = (keyHash) => `server-by-key:${keyHash}`;
 
-function describeServer(row, now) {
-  const { readings, last_seen_at: lastSeenAt, created_at: createdAt, ...details } = row;
-  const base = { ...details, lastSeen: lastSeenAt, createdAt };
+// Called for every reading that arrives, so the answer is remembered.
+export function findServerByApiKey(key) {
+  const keyHash = hash(key);
+  return cached(serverWith(keyHash), REMEMBER, () => findServerByKeyHash(keyHash));
+}
+
+// To be called after a server was added, changed or deleted.
+export const forgetServer = ({ user_id: userId, api_key_hash: keyHash }) => forget(listOf(userId), serverWith(keyHash));
+
+function describeServer(row, readings, now) {
+  const { user_id: _userId, last_seen_at: lastSeenAt, created_at: createdAt, ...details } = row;
+  const base = { ...details, lastSeen: readings.at(-1)?.time ?? lastSeenAt, createdAt };
 
   if (!readings.length) {
     return {
@@ -35,18 +49,17 @@ function describeServer(row, now) {
     };
   }
 
-  const { recorded_at: _recordedAt, uptime_hours: uptimeHours, ...latest } = readings.at(-1);
+  const { time: _time, ...latest } = readings.at(-1);
   const recentCpu = readings.slice(-CPU_SMOOTHING_POINTS).map((reading) => reading.cpu);
   const averageCpu = recentCpu.reduce((sum, value) => sum + value, 0) / recentCpu.length;
   const server = {
     ...base,
     ...latest,
-    uptimeHours,
     ...assessRisk({ ...latest, cpu: averageCpu }),
-    history: readings.map(({ recorded_at: time, uptime_hours: _uptime, ...reading }) => ({ time, ...reading }))
+    history: readings.map(({ uptimeHours: _uptimeHours, ...reading }) => reading)
   };
 
-  const silentSeconds = Math.round((now - new Date(lastSeenAt).getTime()) / 1000);
+  const silentSeconds = Math.round((now - new Date(base.lastSeen).getTime()) / 1000);
   if (silentSeconds > config.offlineAfterSeconds) {
     // The last reading says nothing about the present, so no score is given.
     return {
@@ -79,9 +92,10 @@ function summarize(servers) {
 }
 
 export async function getDashboard(userId) {
-  const rows = await listServersWithReadings(userId, HISTORY_POINTS);
+  const rows = await cached(listOf(userId), REMEMBER, () => listServers(userId));
+  const readings = await getRecentReadings(rows.map(({ id }) => id));
   const now = Date.now();
-  const servers = rows.map((row) => describeServer(row, now));
+  const servers = rows.map((row) => describeServer(row, readings.get(row.id), now));
   const alerts = servers
     .filter((server) => ['Offline', 'Critical', 'Warning'].includes(server.status))
     .map((server) => ({

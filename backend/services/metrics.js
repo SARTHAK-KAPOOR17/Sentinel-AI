@@ -17,6 +17,12 @@ export const queryDuration = new client.Histogram({
   buckets: [0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 1, 5]
 });
 
+export const cacheLookups = new client.Counter({
+  name: 'cache_lookups_total',
+  help: 'Lookups in the cache, by whether the value was there',
+  labelNames: ['result']
+});
+
 export const readingsReceived = new client.Counter({
   name: 'readings_received_total',
   help: 'Readings accepted from agents'

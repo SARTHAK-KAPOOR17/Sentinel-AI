@@ -38,6 +38,10 @@ function docker(args, input) {
 
 const compose = (args, input) =>
   docker(['compose', '--project-name', PROJECT, '--file', 'docker-compose.yml', '--progress', 'quiet', ...args], input);
+// PostgreSQL's own count of finished transactions. Every query here is one.
+const COUNT = "SELECT pg_stat_clear_snapshot(), xact_commit FROM pg_stat_database WHERE datname = 'sentinel_ai'";
+const countQueries = () =>
+  Number(compose(['exec', '-T', 'db', 'psql', '-U', 'sentinel', '-d', 'sentinel_ai', '-Atc', COUNT]).split('|').at(-1));
 const removeTestCopy = () => compose(['down', '--volumes', '--rmi', 'local']);
 
 process.once('SIGINT', () => {
@@ -59,6 +63,7 @@ try {
   );
 
   console.log('Measuring for about a minute...');
+  const queriesBefore = countQueries();
   // autocannon runs in the app's own Docker network. From outside, Docker
   // Desktop's port forwarding would slow down the result.
   const report = docker(
@@ -70,7 +75,8 @@ try {
     ],
     people
   );
-  console.log(`${report}\nThe app and the test shared one computer: ${cpus()[0].model.trim()}.`);
+  const queries = (countQueries() - queriesBefore).toLocaleString('en');
+  console.log(`${report}\nDatabase queries during the test: ${queries}.\nThe app and the test shared one computer: ${cpus()[0].model.trim()}.`);
 } finally {
   removeTestCopy();
 }

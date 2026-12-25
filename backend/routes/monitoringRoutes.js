@@ -3,11 +3,13 @@ import { AppError } from '../middleware/errors.js';
 import { limitRequests, SECOND } from '../middleware/rateLimit.js';
 import { createServer, deleteServer, replaceApiKey, saveReadings } from '../models/serverModel.js';
 import { parse, scenarioInput, serverId, serverInput, telemetryInput } from '../schemas.js';
-import { sendDashboard } from '../services/liveUpdates.js';
+import { announceChange } from '../services/liveUpdates.js';
 import { readingsReceived } from '../services/metrics.js';
-import { createApiKey, findServerByApiKey, getDashboard } from '../services/monitoringService.js';
+import { createApiKey, findServerByApiKey, forgetServer, getDashboard } from '../services/monitoringService.js';
+import { rememberReadings } from '../services/recentReadings.js';
 import { assessRisk } from '../services/riskService.js';
 
+const FOREIGN_KEY_VIOLATION = '23503';
 const serverNotFound = () => new AppError(404, 'This server does not exist.');
 
 // Called by agents, authenticated with a server's API key.
@@ -19,9 +21,11 @@ async function findSender(req, _res, next) {
   next();
 }
 // Only wrong keys count here, so any number of servers can share one address.
-const limitWrongKeys = limitRequests({ max: 30, skip: (req) => Boolean(req.server) });
-const refuseWrongKeys = (req, _res, next) => next(req.server ? undefined : new AppError(401, 'Invalid API key'));
+const limitWrongKeys = limitRequests({ name: 'wrong-key', max: 30, skip: (req) => Boolean(req.server) });
+const wrongKey = () => new AppError(401, 'Invalid API key');
+const refuseWrongKeys = (req, _res, next) => next(req.server ? undefined : wrongKey());
 const limitPerServer = limitRequests({
+  name: 'server',
   max: 1,
   period: SECOND,
   by: (req) => req.server.id,
@@ -29,10 +33,26 @@ const limitPerServer = limitRequests({
 });
 
 ingestRouter.post('/telemetry', findSender, limitWrongKeys, refuseWrongKeys, limitPerServer, async (req, res) => {
-  const { host, readings } = parse(telemetryInput, req.body, { showField: true });
-  await saveReadings(req.server.id, host, readings);
+  const { server } = req;
+  const { host, readings: received } = parse(telemetryInput, req.body, { showField: true });
+  const receivedAt = new Date();
+  const readings = received.map(({ ageSeconds, ...values }) => ({
+    time: new Date(receivedAt - ageSeconds * SECOND).toISOString(),
+    ...values
+  }));
+  try {
+    await saveReadings(server.id, { host, readings, receivedAt });
+  } catch (error) {
+    // The server was deleted a moment ago, while its key was still remembered.
+    if (error.code !== FOREIGN_KEY_VIOLATION) throw error;
+    await forgetServer(server);
+    throw wrongKey();
+  }
+  await rememberReadings(server.id, readings);
+  const isRenamed = (host.hostname && host.hostname !== server.hostname) || (host.os && host.os !== server.os);
+  if (isRenamed) await forgetServer(server);
   readingsReceived.inc(readings.length);
-  sendDashboard(req.server.user_id);
+  announceChange(server.user_id);
   res.status(202).json({ success: true, accepted: readings.length });
 });
 
@@ -62,21 +82,26 @@ dashboardRouter.get('/servers/:id', async (req, res) => {
 dashboardRouter.post('/servers', async (req, res) => {
   const input = parse(serverInput, req.body);
   const { key: apiKey, keyHash } = createApiKey();
-  const { id, name } = await createServer({ ...input, userId: req.user.id, apiKeyHash: keyHash });
-  sendDashboard(req.user.id);
+  const server = await createServer({ ...input, userId: req.user.id, apiKeyHash: keyHash });
+  await forgetServer(server);
+  announceChange(req.user.id);
   // The only time the key is ever returned.
-  res.status(201).json({ success: true, server: { id, name }, apiKey });
+  res.status(201).json({ success: true, server: { id: server.id, name: server.name }, apiKey });
 });
 
 dashboardRouter.post('/servers/:id/rotate-key', async (req, res) => {
   const { key: apiKey, keyHash } = createApiKey();
-  if (!(await replaceApiKey(req.user.id, req.params.id, keyHash))) throw serverNotFound();
+  const before = await replaceApiKey(req.user.id, req.params.id, keyHash);
+  if (!before) throw serverNotFound();
+  await forgetServer(before);
   res.json({ success: true, apiKey });
 });
 
 dashboardRouter.delete('/servers/:id', async (req, res) => {
-  if (!(await deleteServer(req.user.id, req.params.id))) throw serverNotFound();
-  sendDashboard(req.user.id);
+  const deleted = await deleteServer(req.user.id, req.params.id);
+  if (!deleted) throw serverNotFound();
+  await forgetServer(deleted);
+  announceChange(req.user.id);
   res.json({ success: true });
 });
 

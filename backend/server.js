@@ -3,18 +3,20 @@ import { createApp } from './app.js';
 import { closeDatabase, initializeDatabase } from './config/db.js';
 import { config } from './config/env.js';
 import { deleteReadingsOlderThan } from './models/serverModel.js';
+import { closeCache, connectCache, isFirst } from './services/cache.js';
 import { getDemoUser } from './services/demoService.js';
 import { refreshOpenDashboards, startLiveUpdates, stopLiveUpdates } from './services/liveUpdates.js';
 import { logger } from './services/logger.js';
 
 const SECOND = 1000;
-const HOUR = 60 * 60 * SECOND;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
 // Docker stops the process by force after 10 seconds, so finish before that.
 const SHUTDOWN_LIMIT = 8 * SECOND;
 
 const timers = [];
 function repeat(name, interval, work) {
-  const run = () => work().catch((error) => logger.error({ err: error, job: name }, 'A regular job failed'));
+  const run = async () => work().catch((error) => logger.error({ err: error, job: name }, 'A regular job failed'));
   timers.push(setInterval(run, interval));
   return run();
 }
@@ -29,6 +31,7 @@ async function stop(reason, exitCode = 0) {
   // Also closes the HTTP server, after it has answered the open requests.
   await stopLiveUpdates();
   await closeDatabase();
+  await closeCache();
   process.exit(exitCode);
 }
 
@@ -41,11 +44,15 @@ process.on('uncaughtException', (error) => {
 });
 
 await initializeDatabase();
+connectCache();
 if (config.demoLogin) await getDemoUser();
 
 const httpServer = createServer(createApp());
-startLiveUpdates(httpServer);
-await repeat('delete old readings', HOUR, () => deleteReadingsOlderThan(config.retentionDays));
+await startLiveUpdates(httpServer);
+await repeat('delete old readings', HOUR, async () => {
+  // With several backends, only the first one each hour does this.
+  if (await isFirst('job:delete-old-readings', HOUR - MINUTE)) await deleteReadingsOlderThan(config.retentionDays);
+});
 await repeat('refresh open dashboards', 10 * SECOND, refreshOpenDashboards);
 
 httpServer.listen(config.port, () => logger.info({ port: config.port }, 'Sentinel AI API is running'));

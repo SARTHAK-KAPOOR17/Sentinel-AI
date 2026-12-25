@@ -1,14 +1,16 @@
 import { Server } from 'socket.io';
 import { isSameSite } from '../middleware/sameSite.js';
 import { verifySocketToken } from '../middleware/auth.js';
+import { publish, subscribe } from './cache.js';
 import { logger } from './logger.js';
 import { liveConnections } from './metrics.js';
 import { getDashboard } from './monitoringService.js';
 
+const CHANGES = 'dashboard-changes';
 const roomFor = (userId) => `user:${userId}`;
 let io = null;
 
-export function startLiveUpdates(httpServer) {
+export async function startLiveUpdates(httpServer) {
   io = new Server(httpServer, {
     // Browsers let any website open a WebSocket, so other sites are refused here.
     allowRequest: (req, callback) => callback(null, isSameSite(req))
@@ -21,6 +23,7 @@ export function startLiveUpdates(httpServer) {
     socket.on('disconnect', () => liveConnections.dec());
     sendDashboard(userId);
   });
+  await subscribe(CHANGES, (userId) => sendDashboard(Number(userId)));
 }
 
 export async function stopLiveUpdates() {
@@ -28,8 +31,14 @@ export async function stopLiveUpdates() {
   io = null;
 }
 
-// Sends a user's current state to that user's open dashboards only.
-export async function sendDashboard(userId) {
+// A user's dashboard can be open on another backend than the one that received
+// the change, so all of them are told. If that fails, at least this one acts.
+export async function announceChange(userId) {
+  if (!(await publish(CHANGES, String(userId)))) await sendDashboard(userId);
+}
+
+// Sends a user's current state to that user's dashboards that are open here.
+async function sendDashboard(userId) {
   const room = roomFor(userId);
   if (!io?.sockets.adapter.rooms.has(room)) return;
   try {

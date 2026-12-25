@@ -9,6 +9,7 @@ import { logRequests, measureRequests } from './middleware/requestLog.js';
 import { refuseOtherSites } from './middleware/sameSite.js';
 import authRoutes from './routes/authRoutes.js';
 import { dashboardRouter, ingestRouter } from './routes/monitoringRoutes.js';
+import { isCacheReady } from './services/cache.js';
 import { readOnlyForDemo } from './services/demoService.js';
 import { sendMetrics } from './services/metrics.js';
 
@@ -23,7 +24,8 @@ export function createApp() {
   app.get('/health', (_req, res) => res.json({ success: true, service: 'sentinel-ai-api' }));
   app.get('/health/ready', async (_req, res) => {
     await query('SELECT 1');
-    res.json({ success: true, database: 'ok' });
+    // The app works without the cache, only slower, so that is not a failure.
+    res.json({ success: true, database: 'ok', cache: isCacheReady() ? 'ok' : 'unavailable' });
   });
   app.get('/metrics', sendMetrics);
 
@@ -34,8 +36,8 @@ export function createApp() {
   // Many people can share one address, so it may send more than a single user. All
   // demo visitors are the same user, so only the limit per address counts for them.
   const max = config.apiRequestsPerMinute;
-  const limitPerUser = limitRequests({ max, by: (req) => String(req.user.id), skip: (req) => req.user.role === 'demo' });
-  app.use(refuseOtherSites, limitRequests({ max: 4 * max }));
+  const limitPerUser = limitRequests({ name: 'user', max, by: (req) => String(req.user.id), skip: (req) => req.user.role === 'demo' });
+  app.use(refuseOtherSites, limitRequests({ name: 'address', max: 4 * max }));
   app.use('/auth', authRoutes);
   app.use('/api', authenticate, limitPerUser, readOnlyForDemo, dashboardRouter);
 

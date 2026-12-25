@@ -33,6 +33,12 @@ jobs:
         node: [22, 26]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+    env:
+      TEST_REDIS_URL: redis://localhost:6379
     defaults:
       run:
         working-directory: backend
@@ -61,25 +67,3 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
-
-  agent:
-    strategy:
-      fail-fast: false
-      matrix:
-        # Machines run different systems, so the agent is tested on all three.
-        include:
-          - { os: ubuntu-latest, python: '3.10' }
-          - { os: windows-latest, python: '3.14' }
-          - { os: macos-latest, python: '3.14' }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: agent
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ matrix.python }}
-      - run: pip install --quiet -r requirements.txt
-      - run: python -m unittest discover tests

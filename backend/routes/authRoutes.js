@@ -13,9 +13,19 @@ const router = express.Router();
 
 // Only failed attempts count, so signing in normally is never blocked.
 const guesses = { period: 15 * MINUTE, onlyFailures: true, message: 'Too many attempts. Wait 15 minutes and try again.' };
-const limitGuessesPerAccount = limitRequests({ ...guesses, max: 10, by: (req) => `${ipKeyGenerator(req.ip)} ${req.input.email}` });
-const limitGuessesPerAddress = limitRequests({ ...guesses, max: 100 });
-const limitSignUps = limitRequests({ max: 30, period: HOUR, message: 'Too many new accounts from your network. Try again in an hour.' });
+const limitGuessesPerAccount = limitRequests({
+  ...guesses,
+  name: 'sign-in-account',
+  max: 10,
+  by: (req) => `${ipKeyGenerator(req.ip)} ${req.input.email}`
+});
+const limitGuessesPerAddress = limitRequests({ ...guesses, name: 'sign-in-address', max: 100 });
+const limitSignUps = limitRequests({
+  name: 'sign-up',
+  max: 30,
+  period: HOUR,
+  message: 'Too many new accounts from your network. Try again in an hour.'
+});
 
 const read = (schema) => (req, _res, next) => {
   req.input = parse(schema, req.body);
