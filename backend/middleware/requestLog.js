@@ -33,10 +33,20 @@ export const logRequests = pinoHttp({
 
 export function measureRequests(req, res, next) {
   const stopTimer = requestDuration.startTimer();
+  // The route's pattern, not the address, or every server ID would be counted apart.
+  // It is noted when Express finds the route: once an error is answered, the pattern's
+  // first part is gone.
+  let found;
+  let pattern = 'unknown';
+  Object.defineProperty(req, 'route', {
+    get: () => found,
+    set(route) {
+      found = route;
+      pattern = req.baseUrl + route.path;
+    }
+  });
   res.on('finish', () => {
-    // The route's pattern, not the address, or every server ID would be counted apart.
-    const route = req.route ? `${req.baseUrl}${req.route.path}` : 'unknown';
-    if (!isRoutine(req.originalUrl)) stopTimer({ method: req.method, route, status: res.statusCode });
+    if (!isRoutine(req.originalUrl)) stopTimer({ method: req.method, route: pattern, status: res.statusCode });
   });
   next();
 }

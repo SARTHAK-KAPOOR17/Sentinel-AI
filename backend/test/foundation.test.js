@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { after, test } from 'node:test';
 import { APP_URL, READING, startBackend } from './helpers.js';
 
@@ -78,10 +80,19 @@ test('other websites cannot act in a user\'s name', async () => {
 test('the health checks and the metrics answer', async () => {
   assert.deepEqual((await call('GET', '/health')).data, { success: true, version: 'development' });
   assert.deepEqual((await call('GET', '/health/ready')).data, { success: true, database: 'ok', cache: 'ok', lastBackup: null });
-  const { apiKey } = await addServer(await signUp('measured'));
+  const session = await signUp('measured');
+  const { apiKey } = await addServer(session);
   assert.equal((await sendReadings(apiKey, [READING])).status, 202);
+  assert.equal((await call('GET', `/api/servers/${randomUUID()}`, { session })).status, 404);
   const { data } = await call('GET', '/metrics');
   assert.match(data, /readings_received_total [1-9]/);
   assert.match(data, /http_request_duration_seconds_count\{method="POST",route="\/ingest\/telemetry",status="202"\} 1/);
+  // Under the pattern of the address, also after an error.
+  assert.match(data, /http_request_duration_seconds_count\{method="GET",route="\/api\/servers\/:id",status="404"\} 1/);
   assert.match(data, /database_query_duration_seconds_count [1-9]/);
+  // The charts in monitoring/ ask for metrics that exist.
+  const charts = await readFile(new URL('../../monitoring/grafana/sentinel.json', import.meta.url), 'utf8');
+  const wanted = JSON.parse(charts).panels.flatMap(({ targets }) => targets.flatMap(({ expr }) => expr.match(/\b[a-z0-9]+(_[a-z0-9]+)+(?=[{[)]|$)/g)));
+  const missing = [...new Set(wanted)].filter((name) => !data.includes(`\n${name}`));
+  assert.deepEqual(missing, []);
 });

@@ -238,7 +238,7 @@ Tables are created and updated on startup, step by step, from the files in `back
 
 ## Deploy
 
-**On your own server,** one script installs everything, with HTTPS and a live demo. Tested versions then arrive by themselves, and the data is saved every night. If a new version does not work, the one before comes back. See the [deployment guide](docs/deploy.md).
+**On your own server,** one script installs everything, with HTTPS and a live demo. Tested versions then arrive by themselves, and the data is saved every night. If a new version does not work, the one before comes back. See the [deployment guide](docs/deploy.md). [Monitoring](docs/monitoring.md) explains the health checks, the log, and optional charts of the app's own speed.
 
 **On hosting services,** run the `backend` and `web` containers with a PostgreSQL database, a Redis server and the settings above. The pages and the API must share one address, which nginx in the `web` container takes care of.
 
