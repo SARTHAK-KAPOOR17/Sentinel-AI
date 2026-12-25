@@ -18,12 +18,11 @@ after(() => backend.stop());
 
 test('a new account has no servers, only real ones appear', async () => {
   const session = await signUp('empty');
-  const { data } = await call('GET', '/api/dashboard', { session });
-  assert.deepEqual(data.servers, []);
-  assert.equal(data.summary.averageHealth, null);
+  assert.deepEqual((await call('GET', '/api/servers', { session })).data, []);
+  assert.deepEqual((await call('GET', '/api/activity', { session })).data.servers, {});
 });
 
-test('readings are stored in time order and scored', async () => {
+test('the newest reading counts, in whatever order they arrive, and is scored', async () => {
   const session = await signUp('reporter');
   const { id, apiKey } = await addServer(session);
   assert.equal((await call('GET', `/api/servers/${id}`, { session })).data.status, 'Pending');
@@ -35,16 +34,14 @@ test('readings are stored in time order and scored', async () => {
   assert.equal(sent.status, 202);
 
   const { data } = await call('GET', `/api/servers/${id}`, { session });
-  assert.deepEqual(data.history.map((reading) => reading.disk), [41, 95]);
+  assert.equal(data.disk, 95);
   assert.equal(data.hostname, 'test-host');
   assert.equal(data.processes, 210);
   assert.equal(data.temperature, null);
   assert.equal(data.status, 'Critical');
   assert.equal(data.cause, 'Disk is at 95%');
   assert.equal('api_key_hash' in data, false);
-
-  const { alerts } = (await call('GET', '/api/dashboard', { session })).data;
-  assert.equal(alerts.length, 1);
+  assert.deepEqual((await call('GET', '/api/servers', { session })).data, [data]);
 });
 
 test('one CPU spike does not raise an alert', async () => {
@@ -113,12 +110,22 @@ test('a demo visitor can look but not change anything', async () => {
   const owner = await signUp('demo-neighbour');
   const { id } = await addServer(owner);
 
-  assert.deepEqual((await call('GET', '/api/dashboard', { session })).data.servers, []);
-  assert.equal((await call('POST', '/api/predict', { session, body: { cpu: 95, ram: 50, disk: 40 } })).status, 200);
-  for (const [method, url] of [['POST', '/api/servers'], ['POST', `/api/servers/${id}/rotate-key`], ['DELETE', `/api/servers/${id}`]]) {
+  assert.deepEqual((await call('GET', '/api/servers', { session })).data, []);
+  const server = `/api/servers/${id}`;
+  for (const [method, url] of [['POST', '/api/servers'], ['POST', `${server}/rotate-key`], ['PATCH', server], ['DELETE', server], ['DELETE', '/api/account']]) {
     assert.equal((await call(method, url, { session, body: { name: 'web-1' } })).status, 403);
   }
   const takeover = { name: 'Taker', email: 'demo@sentinel.local', password: PASSWORD };
   assert.equal((await call('POST', '/auth/signup', { body: takeover })).status, 409);
   assert.equal((await call('POST', '/auth/login', { body: takeover })).status, 401);
+});
+
+test('visitors see the demo servers before they sign in, and only those', async () => {
+  const { addDemoServer } = await import('../services/demoService.js');
+  const apiKey = await addDemoServer({ name: 'cloud' });
+  await ingest(apiKey, [{ ...READING, cpu: 12 }]);
+  const { status, data } = await call('GET', '/api/demo');
+  assert.equal(status, 200);
+  assert.deepEqual(data.servers.map(({ name, cpu }) => [name, cpu]), [['cloud', 12]]);
+  assert.equal(data.activity.servers[data.servers[0].id].cpu.at(-1), 12);
 });

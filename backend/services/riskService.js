@@ -3,7 +3,7 @@
 // server's risk is that of its most stressed resource.
 export const RESOURCES = {
   cpu: { label: 'CPU', unit: '%', warning: 75, critical: 90, advice: 'Find the busiest process, then reduce its load or add capacity.' },
-  ram: { label: 'RAM', unit: '%', warning: 80, critical: 92, advice: 'Check for a memory leak and restart or resize the heaviest process.' },
+  ram: { label: 'Memory', unit: '%', warning: 80, critical: 92, advice: 'Check for a memory leak and restart or resize the heaviest process.' },
   disk: { label: 'Disk', unit: '%', warning: 80, critical: 92, advice: 'Delete old logs and unused files, or extend the volume.' },
   temperature: { label: 'Temperature', unit: ' C', warning: 75, critical: 88, advice: 'Check the cooling and airflow, and reduce sustained load.' }
 };
@@ -57,7 +57,6 @@ export function assessRisk(metrics, ownLimits = {}) {
 
   return {
     risk,
-    healthScore: 100 - risk,
     status,
     cause: status === 'Healthy' ? 'All resources are below their warning limits' : `${top.label} is at ${top.value}`,
     recommendation: status === 'Healthy' ? 'No action needed.' : RESOURCES[top.key].advice,

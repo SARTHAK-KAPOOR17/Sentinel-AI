@@ -9,7 +9,7 @@ import { logRequests, measureRequests } from './middleware/requestLog.js';
 import { refuseOtherSites } from './middleware/sameSite.js';
 import { accountRouter } from './routes/accountRoutes.js';
 import authRoutes from './routes/authRoutes.js';
-import { dashboardRouter, ingestRouter } from './routes/monitoringRoutes.js';
+import { dashboardRouter, ingestRouter, showDemo } from './routes/monitoringRoutes.js';
 import { isCacheReady } from './services/cache.js';
 import { readOnlyForDemo } from './services/demoService.js';
 import { sendMetrics } from './services/metrics.js';
@@ -40,6 +40,7 @@ export function createApp() {
   const limitPerUser = limitRequests({ name: 'user', max, by: (req) => String(req.user.id), skip: (req) => req.user.role === 'demo' });
   app.use(refuseOtherSites, limitRequests({ name: 'address', max: 4 * max }));
   app.use('/auth', authRoutes);
+  app.get('/api/demo', showDemo);
   app.use('/api', authenticate, limitPerUser, readOnlyForDemo);
   app.use('/api/account', accountRouter);
   app.use('/api', dashboardRouter);

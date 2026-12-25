@@ -34,9 +34,6 @@ export async function addDemoServer({ name, role = 'Application', environment = 
 }
 
 export function readOnlyForDemo(req, _res, next) {
-  // The what-if test is a POST but stores nothing.
-  if (req.user.role !== 'demo' || req.method === 'GET' || req.path === '/predict') {
-    return next();
-  }
+  if (req.user.role !== 'demo' || req.method === 'GET') return next();
   return next(new AppError(403, 'The demo is read-only. Create an account to add your own servers.'));
 }

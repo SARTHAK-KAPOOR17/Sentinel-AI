@@ -110,6 +110,24 @@ export async function summarizeReadings(serverId, since, stepSeconds) {
   return result.rows;
 }
 
+// Averages the readings of each minute, and returns the highest of these averages for
+// every server and step.
+export async function findWorstMinutes(serverIds, since, stepSeconds) {
+  const result = await db.query(
+    `SELECT server_id, date_bin(make_interval(secs => $3), minute, TIMESTAMPTZ 'epoch') AS time,
+       max(cpu) AS cpu, max(ram) AS ram, max(disk) AS disk, max(temperature) AS temperature
+     FROM (
+       SELECT server_id, date_trunc('minute', recorded_at) AS minute,
+         avg(cpu) AS cpu, avg(ram) AS ram, avg(disk) AS disk, avg(temperature) AS temperature
+       FROM telemetry WHERE server_id = ANY($1::uuid[]) AND recorded_at >= $2
+       GROUP BY 1, 2
+     ) AS minutes
+     GROUP BY 1, 2`,
+    [serverIds, since, stepSeconds]
+  );
+  return result.rows;
+}
+
 // Adds up the breaks between readings that are longer than allowed, in seconds.
 export async function measureSilence(serverId, since, allowedSeconds) {
   const result = await db.query(

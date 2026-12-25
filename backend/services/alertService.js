@@ -14,24 +14,25 @@ const RETRY_EMAILS_AFTER = 10 * MINUTE;
 const CALM_MARGIN = 5;
 
 const openAlertsOf = (userId) => `open-alerts:${userId}`;
-const getOpenAlerts = (userId) => cached(openAlertsOf(userId), MINUTE, () => alerts.listOpenAlerts(userId));
+export const getOpenAlerts = (userId) => cached(openAlertsOf(userId), MINUTE, () => alerts.listOpenAlerts(userId));
 
 function describeCause({ cause, value }) {
   if (cause === 'offline') return 'Stopped reporting';
   return `${RESOURCES[cause].label} reached ${value}${RESOURCES[cause].unit}`;
 }
 
+export const describeAlert = (row) => ({
+  id: row.id,
+  serverId: row.server_id,
+  cause: row.cause,
+  severity: row.severity,
+  message: describeCause(row),
+  openedAt: row.opened_at,
+  closedAt: row.closed_at
+});
+
 export async function listAlerts(userId, filter) {
-  const rows = await alerts.listAlerts(userId, { ...filter, limit: PAGE_SIZE });
-  return rows.map((row) => ({
-    id: row.id,
-    serverId: row.server_id,
-    cause: row.cause,
-    severity: row.severity,
-    message: describeCause(row),
-    openedAt: row.opened_at,
-    closedAt: row.closed_at
-  }));
+  return (await alerts.listAlerts(userId, { ...filter, limit: PAGE_SIZE })).map(describeAlert);
 }
 
 // Compares the state of a server that is reporting with its open alerts, and

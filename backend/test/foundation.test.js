@@ -58,7 +58,7 @@ test('mistakes are explained, and unexpected errors reveal no details', async ()
 
   const session = await signUp('unlucky');
   await query('ALTER TABLE servers RENAME TO servers_away');
-  const failed = await call('GET', '/api/dashboard', { session });
+  const failed = await call('GET', '/api/servers', { session });
   await query('ALTER TABLE servers_away RENAME TO servers');
   assert.equal(failed.status, 500);
   assert.equal(failed.data.message, 'Something went wrong on our side. Please try again.');

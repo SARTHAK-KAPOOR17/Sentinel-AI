@@ -65,8 +65,6 @@ export const newPasswordInput = z.object({ currentPassword: password.min(1, 'Ent
 
 export const deleteAccountInput = z.object({ confirmation: z.string('Confirm that you want to delete your account.').max(254) });
 
-export const scenarioInput = z.object({ cpu: percent, ram: percent, disk: percent, temperature });
-
 const serverName = z
   .string('Give the server a name.')
   .trim()

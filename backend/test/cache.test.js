@@ -32,7 +32,7 @@ test('an open dashboard is served without reading the database', async () => {
   const session = await backend.signUp('cached');
   const { id, apiKey } = await backend.addServer(session);
   await backend.sendReadings(apiKey, [{ ...READING, cpu: 33 }]);
-  const look = async () => (await backend.call('GET', '/api/dashboard', { session })).data.servers[0];
+  const look = async () => (await backend.call('GET', '/api/servers', { session })).data[0];
   assert.equal((await look()).cpu, 33);
 
   // Changed behind the app's back, so only a read from the database would show it.
@@ -43,7 +43,7 @@ test('an open dashboard is served without reading the database', async () => {
 
   await pause(1050);
   await backend.sendReadings(apiKey, [{ ...READING, cpu: 44 }]);
-  assert.deepEqual((await look()).history.map(({ cpu }) => cpu), [33, 44]);
+  assert.equal((await look()).cpu, 44);
 });
 
 test('guessing API keys is slowed down, but a real server gets through', async () => {
@@ -56,10 +56,10 @@ test('guessing API keys is slowed down, but a real server gets through', async (
 
 test('each user has a limit of their own', async () => {
   const [busy, calm] = [await backend.signUp('busy'), await backend.signUp('calm')];
-  const answers = await Promise.all(Array.from({ length: 21 }, () => backend.call('GET', '/api/summary', { session: busy })));
+  const answers = await Promise.all(Array.from({ length: 21 }, () => backend.call('GET', '/api/servers', { session: busy })));
   assert.equal(answers.filter(({ status }) => status === 429).length, 1);
-  const refused = await backend.call('GET', '/api/summary', { session: busy });
+  const refused = await backend.call('GET', '/api/servers', { session: busy });
   assert.ok(Number(refused.headers.get('retry-after')) > 50);
-  assert.equal((await backend.call('GET', '/api/summary', { session: calm })).status, 200);
+  assert.equal((await backend.call('GET', '/api/servers', { session: calm })).status, 200);
   assert.equal((await backend.call('POST', '/auth/login', { body: { email: 'busy@example.test', password: PASSWORD } })).status, 200);
 });

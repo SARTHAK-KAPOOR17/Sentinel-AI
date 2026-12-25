@@ -49,7 +49,7 @@ test('a lasting problem opens one alert, a short spike does not', async () => {
 
   const [alert, ...others] = await alertsOf(session);
   assert.equal(others.length, 0);
-  assert.deepEqual([alert.serverId, alert.cause, alert.severity, alert.message, alert.closedAt], [busy.id, 'ram', 'critical', 'RAM reached 95%', null]);
+  assert.deepEqual([alert.serverId, alert.cause, alert.severity, alert.message, alert.closedAt], [busy.id, 'ram', 'critical', 'Memory reached 95%', null]);
 
   // The problem continues, so nothing new opens. When it is over, the alert closes.
   await pause(1100);
@@ -189,8 +189,9 @@ test('a new alert shows up on open dashboards at once', async () => {
   const session = await signUp('live');
   const { apiKey } = await addServer(session);
   const dashboard = backend.watch(session);
-  await until(() => dashboard.updates.length);
+  await until(dashboard.countUpdates);
   await sendReadings(apiKey, sixOf({ disk: 95 }));
-  await until(() => dashboard.updates.at(-1).alerts.length === 1);
+  await until(() => dashboard.servers()[0].alerts.length === 1);
+  assert.equal(dashboard.servers()[0].alerts[0].message, 'Disk reached 95%');
   dashboard.close();
 });
