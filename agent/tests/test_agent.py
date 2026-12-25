@@ -79,7 +79,8 @@ class SettingsTest(unittest.TestCase):
     def test_environment_variables_win_over_the_file(self):
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder) / 'agent.env'
-            file.write_text('# comment\nSENTINEL_URL="https://file.example"\nSENTINEL_API_KEY=from-file\n', encoding='utf-8')
+            lines = ['# comment', 'SENTINEL_URL="https://file.example"', 'SENTINEL_API_KEY=from-file']
+            file.write_text('\n'.join(lines), encoding='utf-8')
             with (
                 mock.patch.object(agent, 'SETTINGS_FILE', file),
                 mock.patch.dict(os.environ, {'SENTINEL_API_KEY': 'from-environment'}),
