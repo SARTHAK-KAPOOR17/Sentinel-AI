@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up the data of Sentinel AI every night
+
+[Timer]
+OnCalendar=*-*-* 02:30
+RandomizedDelaySec=10min
+# After a night in which the server was off, do it at the next start.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
