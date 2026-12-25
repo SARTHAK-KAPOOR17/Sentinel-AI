@@ -9,8 +9,9 @@ const round = (value, decimals = 0) => Number(value.toFixed(decimals));
 // A number and its unit stay on one line.
 const SPACE = '\u00a0';
 const UNITS = {
-  percent: (value) => `${round(value)}%`,
-  degrees: (value) => `${round(value)}${SPACE}°C`,
+  number: (value) => String(round(value)),
+  percent: (value) => `${round(value, 1)}%`,
+  degrees: (value) => `${round(value, 1)}${SPACE}°C`,
   milliseconds: (value) => `${round(value, value < 10 ? 1 : 0)}${SPACE}ms`,
   speed: (value) => (value < 1000 ? `${round(value)}${SPACE}KB/s` : `${round(value / 1000, 1)}${SPACE}MB/s`)
 };
@@ -32,14 +33,15 @@ const formatter = (options) => {
   const format = new Intl.DateTimeFormat(language, options);
   return (time) => format.format(new Date(time));
 };
-export const formatTime = formatter({ hour: 'numeric', minute: '2-digit' });
-export const formatHour = formatter({ hour: 'numeric' });
+const TIME = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+export const formatTime = formatter(TIME);
+export const formatClock = formatter({ ...TIME, second: '2-digit' });
 export const formatWeekday = formatter({ weekday: 'short' });
 export const formatDay = formatter({ day: 'numeric', month: 'short' });
 export const formatDate = formatter({ day: 'numeric', month: 'long', year: 'numeric' });
-export const formatMoment = formatter({ day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+export const formatMoment = formatter({ day: 'numeric', month: 'short', ...TIME });
 
 const startOfDay = (time) => new Date(time).setHours(0, 0, 0, 0);
 
 // The time alone, or with the date if that was not today.
-export const formatRecent = (time, now) => (startOfDay(time) === startOfDay(now) ? formatTime(time) : formatMoment(time));
+export const formatRecent = (time, now, formatToday = formatTime) => (startOfDay(time) === startOfDay(now) ? formatToday(time) : formatMoment(time));

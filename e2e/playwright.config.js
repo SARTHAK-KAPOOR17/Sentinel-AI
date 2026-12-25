@@ -18,7 +18,8 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 10_000 },
   reporter: CI ? [['github'], ['list'], ['html', { outputFolder: '../playwright-report', open: 'never' }]] : 'list',
-  use: { baseURL: SITE_URL, locale: 'en-US', trace: 'retain-on-failure' },
+  // Tests cannot click something that keeps moving. One of them checks the animations.
+  use: { baseURL: SITE_URL, locale: 'en-US', trace: 'retain-on-failure', contextOptions: { reducedMotion: 'reduce' } },
   projects: [
     { name: 'desktop', use: desktop },
     { name: 'phone', use: phone }

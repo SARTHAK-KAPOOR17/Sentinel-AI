@@ -1,28 +1,34 @@
-import { useId } from 'react';
+import { createContext, use, useId } from 'react';
 
-const inputClass = 'block min-h-11 w-full rounded-lg border border-edge bg-surface px-3 text-ink placeholder:text-muted';
+// Forms on a glass card have large, light fields. In a panel they are small and dark.
+export const FormLook = createContext('panel');
+const FIELDS = {
+  glass: 'min-h-15 rounded-3xl border-sky-300/20 bg-[#dce8f8] px-4 text-slate-900 placeholder:text-slate-600',
+  panel: 'min-h-11 rounded-[10px] border-edge bg-[#0b1424] px-3 text-ink placeholder:text-slate-400'
+};
 
 function Labelled({ label, hint, children }) {
+  const look = use(FormLook);
   const id = useId();
   const hintId = hint ? `${id}-hint` : undefined;
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block font-semibold">{label}</label>
-      {children({ id, 'aria-describedby': hintId })}
+    <div className={look === 'glass' ? 'space-y-2.5' : 'space-y-1.5'}>
+      <label htmlFor={id} className="block font-semibold text-slate-300">{label}</label>
+      {children({ id, 'aria-describedby': hintId, className: `block w-full border ${FIELDS[look]}` })}
       {hint ? <p id={hintId} className="text-sm text-muted">{hint}</p> : null}
     </div>
   );
 }
 
 export function Field({ label, hint, ...props }) {
-  return <Labelled label={label} hint={hint}>{(ids) => <input className={inputClass} {...ids} {...props} />}</Labelled>;
+  return <Labelled label={label} hint={hint}>{(field) => <input {...field} {...props} />}</Labelled>;
 }
 
 export function Choice({ label, hint, options, ...props }) {
   return (
     <Labelled label={label} hint={hint}>
-      {(ids) => (
-        <select className={inputClass} {...ids} {...props}>
+      {(field) => (
+        <select {...field} {...props}>
           {options.map((option) => <option key={option}>{option}</option>)}
         </select>
       )}
@@ -44,7 +50,7 @@ export function Checkbox({ label, hint, ...props }) {
 // Says what went wrong with the last attempt, also to screen readers.
 export function FormError({ error }) {
   if (!error) return null;
-  return <p role="alert" className="rounded-lg border border-bad px-3 py-2 text-bad-text">{error.message ?? error}</p>;
+  return <p role="alert" className="rounded-xl border border-rose-400/40 bg-rose-400/12 px-4 py-3 text-rose-100">{error.message ?? error}</p>;
 }
 
 // Hands the values of a form's fields to the given function.

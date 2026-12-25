@@ -31,7 +31,7 @@ export const useUser = () => useQuery({ queryKey: ['user'], queryFn: loadUser, s
 const useOptionsQuery = () => useQuery({ queryKey: ['options'], queryFn: api.getOptions, staleTime: Infinity });
 export const useOptions = () => useOptionsQuery().data ?? {};
 export const useIsLoadingOptions = () => useOptionsQuery().isPending;
-export const useDemo = (enabled) => useQuery({ queryKey: ['demo'], queryFn: api.getDemo, enabled, refetchInterval: 10 * SECOND });
+export const useDemo = () => useQuery({ queryKey: ['demo'], queryFn: api.getDemo, refetchInterval: 10 * SECOND });
 
 // Whether live updates arrive. Without them, the pages ask again and again.
 export const LiveContext = createContext(true);
@@ -42,14 +42,19 @@ export function useServers() {
 
 export const useActivity = () => useQuery({ queryKey: ['activity'], queryFn: api.getActivity, refetchInterval: MINUTE }).data;
 
-export const useHistory = (id, range) =>
-  useQuery({
+// Each new reading is added to the live charts as it arrives (see live.js), so they
+// ask only now and then, for readings that came late.
+const REFRESH = { live: MINUTE, '1h': 20 * SECOND };
+export function useHistory(id, range) {
+  const isLive = use(LiveContext);
+  return useQuery({
     queryKey: ['history', id, range],
     queryFn: () => api.getHistory(id, range),
-    refetchInterval: range === '1h' ? 20 * SECOND : 2 * MINUTE,
+    refetchInterval: range === 'live' && !isLive ? 15 * SECOND : (REFRESH[range] ?? 2 * MINUTE),
     // While another range loads, the charts keep showing the last one.
     placeholderData: keepPreviousData
   });
+}
 
 export const useAlerts = (filter) =>
   useInfiniteQuery({

@@ -1,45 +1,33 @@
 import { lazy, Suspense } from 'react';
-import { Link, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
-import { linkClass } from './components/Button.jsx';
-import Footer from './components/Footer.jsx';
-import Header, { ThemeButton } from './components/Header.jsx';
-import Loading, { LoadError } from './components/Loading.jsx';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
+import Background from './components/Background.jsx';
+import Button from './components/Button.jsx';
+import Card from './components/Card.jsx';
+import Loading from './components/Loading.jsx';
 import Main from './components/Main.jsx';
-import Landing from './pages/Landing.jsx';
 import NotFound from './pages/NotFound.jsx';
+import SignIn from './pages/SignIn.jsx';
 import { useIsLoadingOptions, useUser } from './queries.js';
 
 // Visitors do not download the pages that need an account, and the other way round.
 const SignedIn = lazy(() => import('./SignedIn.jsx'));
-const Overview = lazy(() => import('./pages/Overview.jsx'));
-const Server = lazy(() => import('./pages/Server.jsx'));
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
 const NewServer = lazy(() => import('./pages/NewServer.jsx'));
 const Alerts = lazy(() => import('./pages/Alerts.jsx'));
 const Account = lazy(() => import('./pages/Account.jsx'));
-const SignUp = lazy(() => import('./pages/SignUp.jsx'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword.jsx'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword.jsx'));
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail.jsx'));
 const Privacy = lazy(() => import('./pages/Privacy.jsx'));
 
-function OpenPages({ user }) {
-  const { pathname } = useLocation();
-  const [target, label] = user ? ['/dashboard', 'Your servers'] : ['/', 'Sign in'];
+function OpenPages({ children }) {
   return (
-    <>
-      <Header home={user ? '/dashboard' : '/'}>
-        <nav aria-label="Main" className="ml-auto">
-          {pathname === '/' ? null : <Link to={target} className={`inline-flex min-h-11 items-center ${linkClass}`}>{label}</Link>}
-        </nav>
-        <ThemeButton />
-      </Header>
-      <Main>
-        <Suspense fallback={<Loading />}>
-          <Outlet />
-        </Suspense>
+    <div className="relative isolate">
+      <Background />
+      <Main className="grid min-h-dvh place-items-center px-3 py-6 sm:px-6 sm:py-8">
+        <Suspense fallback={<Loading />}>{children ?? <Outlet />}</Suspense>
       </Main>
-      <Footer />
-    </>
+    </div>
   );
 }
 
@@ -52,23 +40,29 @@ function ForVisitors({ user }) {
 
 function ForUsers({ user }) {
   const { pathname, search } = useLocation();
-  return user ? <SignedIn user={user} /> : <Navigate to="/" state={{ from: pathname + search }} replace />;
+  return user ? <SignedIn /> : <Navigate to="/" state={{ from: pathname + search }} replace />;
 }
 
 export default function App() {
   const { data: user, error, refetch } = useUser();
   // Several pages need the options. If they came later, the content would jump.
   const isLoadingOptions = useIsLoadingOptions();
-  if (user === undefined && error) return <LoadError title="Sentinel does not answer." error={error} onRetry={refetch} />;
+  if (user === undefined && error) {
+    return (
+      <OpenPages>
+        <Card title="Sentinel does not answer" text={error.message}><Button look="bright" onClick={refetch}>Try again</Button></Card>
+      </OpenPages>
+    );
+  }
   if (user === undefined || isLoadingOptions) return <Loading />;
 
   return (
     <Suspense fallback={<Loading />}>
       <Routes>
-        <Route element={<OpenPages user={user} />}>
+        <Route element={<OpenPages />}>
           <Route element={<ForVisitors user={user} />}>
-            <Route path="/" element={<Landing />} />
-            <Route path="/sign-up" element={<SignUp />} />
+            <Route path="/" element={<SignIn />} />
+            <Route path="/sign-up" element={<SignIn isNew />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
           </Route>
           <Route path="/reset-password" element={<ResetPassword />} />
@@ -77,9 +71,9 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
         <Route element={<ForUsers user={user} />}>
-          <Route path="/dashboard" element={<Overview />} />
+          <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/servers/new" element={<NewServer />} />
-          <Route path="/servers/:id" element={<Server />} />
+          <Route path="/servers/:id" element={<Dashboard />} />
           <Route path="/alerts" element={<Alerts />} />
           <Route path="/account" element={<Account />} />
         </Route>
