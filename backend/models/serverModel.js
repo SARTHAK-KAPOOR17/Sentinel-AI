@@ -1,15 +1,37 @@
 import { randomUUID } from 'crypto';
 import db from '../config/db.js';
 
-const SERVER_COLUMNS = 'id, user_id, name, role, environment, hostname, os, last_seen_at, created_at';
+const SERVER_COLUMNS = `id, user_id, name, role, environment, hostname, os, last_seen_at, created_at,
+  cpu_limit, ram_limit, disk_limit, offline_alerts`;
 
-export async function createServer({ userId, name, role, environment, apiKeyHash }) {
+export async function createServer({ userId, name, role, environment, offlineAlerts = true, apiKeyHash }) {
   const result = await db.query(
-    `INSERT INTO servers (id, user_id, name, role, environment, api_key_hash)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${SERVER_COLUMNS}`,
-    [randomUUID(), userId, name, role, environment, apiKeyHash]
+    `INSERT INTO servers (id, user_id, name, role, environment, offline_alerts, api_key_hash)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${SERVER_COLUMNS}`,
+    [randomUUID(), userId, name, role, environment, offlineAlerts, apiKeyHash]
   );
   return result.rows[0];
+}
+
+const EDITABLE = {
+  name: 'name',
+  role: 'role',
+  environment: 'environment',
+  cpuLimit: 'cpu_limit',
+  ramLimit: 'ram_limit',
+  diskLimit: 'disk_limit',
+  offlineAlerts: 'offline_alerts'
+};
+
+// Changes only what is given. An empty limit is a value too: it means the usual one.
+export async function updateServer(userId, serverId, changes) {
+  const keys = Object.keys(EDITABLE).filter((key) => changes[key] !== undefined);
+  const assignments = keys.map((key, index) => `${EDITABLE[key]} = $${index + 3}`).join(', ');
+  const result = await db.query(
+    `UPDATE servers SET ${assignments} WHERE user_id = $1 AND id = $2 RETURNING user_id, api_key_hash`,
+    [userId, serverId, ...keys.map((key) => changes[key])]
+  );
+  return result.rows[0] || null;
 }
 
 export async function findServerByName(userId, name) {
@@ -70,6 +92,35 @@ export async function listRecentReadings(serverIds, limit) {
     readings.get(id).push(toReading(row));
   }
   return readings;
+}
+
+const MEASURED = ['cpu', 'ram', 'disk', 'temperature', 'network', 'latency'];
+const AVERAGES_AND_PEAKS = MEASURED.map(
+  (name) => `round(avg(${name})::numeric, 1)::float8 AS "${name}", round(max(${name})::numeric, 1)::float8 AS "${name}Peak"`
+).join(', ');
+
+// Returns one row for every step that has readings.
+export async function summarizeReadings(serverId, since, stepSeconds) {
+  const result = await db.query(
+    `SELECT date_bin(make_interval(secs => $3), recorded_at, TIMESTAMPTZ 'epoch') AS time, ${AVERAGES_AND_PEAKS}
+     FROM telemetry WHERE server_id = $1 AND recorded_at >= $2
+     GROUP BY 1`,
+    [serverId, since, stepSeconds]
+  );
+  return result.rows;
+}
+
+// Adds up the breaks between readings that are longer than allowed, in seconds.
+export async function measureSilence(serverId, since, allowedSeconds) {
+  const result = await db.query(
+    `SELECT min(recorded_at) AS first, max(recorded_at) AS last, COALESCE(sum(gap) FILTER (WHERE gap > $3), 0)::float8 AS silence
+     FROM (
+       SELECT recorded_at, extract(epoch FROM recorded_at - lag(recorded_at) OVER (ORDER BY recorded_at)) AS gap
+       FROM telemetry WHERE server_id = $1 AND recorded_at >= $2
+     ) AS readings`,
+    [serverId, since, allowedSeconds]
+  );
+  return result.rows[0];
 }
 
 export async function saveReadings(serverId, { host, readings, receivedAt }) {

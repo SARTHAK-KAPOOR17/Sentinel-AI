@@ -30,6 +30,7 @@ export const describeUser = (user) =>
     picture: user.picture,
     role: user.role,
     isVerified: user.is_verified,
+    emailAlerts: user.email_alerts,
     createdAt: user.created_at,
     signsInWith: { password: user.has_password, google: user.has_google, github: user.has_github }
   };
@@ -95,8 +96,8 @@ export async function signInWithProvider(provider, { accountId, name, email, pic
   return connected;
 }
 
-export async function changeName(user, name) {
-  const updated = await users.updateName(user.id, name);
+export async function changeAccount(user, changes) {
+  const updated = await users.updateUser(user.id, changes);
   await forgetUser(user.id);
   return updated;
 }

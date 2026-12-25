@@ -7,6 +7,8 @@ import { createInterface } from 'node:readline';
 export const APP_URL = 'http://dashboard.test';
 export const PASSWORD = 'test-password-1';
 export const READING = { ageSeconds: 0, cpu: 20, ram: 50, disk: 40 };
+// As many readings as an alert needs. They are all newer than those of a second ago.
+export const sixOf = (values) => [0.5, 0.4, 0.3, 0.2, 0.1, 0].map((ageSeconds) => ({ ...READING, ...values, ageSeconds }));
 // The session cookie that an answer sets, or undefined.
 export function sessionOf({ headers }) {
   const cookie = headers.getSetCookie().find((text) => text.startsWith('sentinel_session='));
@@ -62,7 +64,9 @@ export async function behavesLikeACache(store) {
 // Accepts emails like a real mail server, and keeps them for the test.
 export async function startMailServer() {
   const mails = [];
+  let isAway = false;
   const server = createTcpServer((socket) => {
+    if (isAway) return void socket.end('421 Try again later\r\n');
     let lines = null;
     socket.write('220 test\r\n');
     createInterface({ input: socket }).on('line', (line) => {
@@ -91,6 +95,9 @@ export async function startMailServer() {
       return { text, secret: text.match(/#([\w-]{43})/)?.[1] };
     },
     countFor: (to) => mails.filter((mail) => mail.includes(`To: ${to}\n`)).length,
+    setAway(value) {
+      isAway = value;
+    },
     stop: () => server.close()
   };
 }

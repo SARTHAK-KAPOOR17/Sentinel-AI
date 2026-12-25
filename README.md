@@ -155,13 +155,15 @@ The dashboard signs in through `/auth/signup` or `/auth/login`. Both set a sessi
 | --- | --- | --- |
 | `GET` | `/auth/me` | The signed-in user, or `null` |
 | `POST` | `/auth/forgot-password`, `/auth/reset-password`, `/auth/verify-email` | Links by email |
-| `PATCH`, `DELETE` | `/api/account` | Change your name, or delete your account |
+| `PATCH`, `DELETE` | `/api/account` | Change your name and whether you get alert emails, or delete your account |
 | `POST` | `/api/account/password`, `/api/account/sign-out-everywhere` | Both end all other sessions |
 | `GET` | `/api/dashboard` | Servers, alerts and summary |
 | `GET`, `POST` | `/api/servers` | List servers, or add one and receive its API key |
-| `GET`, `DELETE` | `/api/servers/:id` | Read or delete one server |
+| `GET`, `PATCH`, `DELETE` | `/api/servers/:id` | Read, change or delete one server |
+| `GET` | `/api/servers/:id/history?range=24h` | Averages and peaks over `1h`, `24h`, `7d` or `30d`, and the availability |
 | `POST` | `/api/servers/:id/rotate-key` | Replace the API key |
-| `GET` | `/api/summary`, `/api/alerts` | Parts of the dashboard data |
+| `GET` | `/api/alerts` | Alerts, newest first. Filter with `server`, `state=open` or `closed`, and continue with `before` |
+| `GET` | `/api/summary` | The summary of the dashboard only |
 | `POST` | `/api/predict` | Score hypothetical metrics without saving them |
 
 `GET /health` is public. Socket.IO sends `telemetryUpdate` with the same data as `/api/dashboard`.
@@ -186,6 +188,7 @@ Without Docker, put these in `backend/.env`. Docker Compose sets them from the r
 | `DEMO_LOGIN` | `false` | `true` lets visitors open a read-only demo account |
 | `API_REQUESTS_PER_MINUTE` | `300` | Limit per user. One address may send four times as many |
 | `OFFLINE_AFTER_SECONDS` | `40` | Silence before a server counts as offline |
+| `OFFLINE_ALERT_AFTER_SECONDS` | `300` | Silence before that becomes an alert |
 | `TELEMETRY_RETENTION_DAYS` | `30` | Older readings are deleted |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` | unset | Optional Google sign-in |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_CALLBACK_URL` | unset | Optional GitHub sign-in |

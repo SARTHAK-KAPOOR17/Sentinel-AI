@@ -43,6 +43,7 @@ const environment = z.object({
   DEMO_LOGIN: flag,
   API_REQUESTS_PER_MINUTE: number(300, 1),
   OFFLINE_AFTER_SECONDS: number(40, 1),
+  OFFLINE_ALERT_AFTER_SECONDS: number(300, 1),
   TELEMETRY_RETENTION_DAYS: number(30, 1)
 });
 
@@ -102,6 +103,7 @@ export function readConfig(source) {
     demoLogin: env.DEMO_LOGIN,
     apiRequestsPerMinute: env.API_REQUESTS_PER_MINUTE,
     offlineAfterSeconds: env.OFFLINE_AFTER_SECONDS,
+    offlineAlertAfterSeconds: env.OFFLINE_ALERT_AFTER_SECONDS,
     retentionDays: env.TELEMETRY_RETENTION_DAYS
   });
 }
