@@ -56,7 +56,7 @@ def read_temperature():
 
 class Collector:
     def __init__(self):
-        self.disk_path = os.environ.get('SystemDrive', 'C:') + '\\' if os.name == 'nt' else '/'
+        self.disk_path = os.environ.get('SYSTEMDRIVE', 'C:') + '\\' if os.name == 'nt' else '/'
         self.last_bytes = self._network_bytes()
         self.last_time = time.monotonic()
         # The first call only sets the starting point; later calls return the
@@ -153,7 +153,8 @@ def main():
         stamp = time.strftime('%H:%M:%S')
         try:
             sent = sender.flush()
-            print(f"{stamp} sent {sent}: CPU {reading['cpu']}% RAM {reading['ram']}% disk {reading['disk']}%", flush=True)
+            usage = f"CPU {reading['cpu']}% RAM {reading['ram']}% disk {reading['disk']}%"
+            print(f'{stamp} sent {sent}: {usage}', flush=True)
         except InvalidKeyError:
             sys.exit('The backend rejected this API key. Create a new key in the dashboard.')
         except (OSError, urllib.error.URLError) as error:
