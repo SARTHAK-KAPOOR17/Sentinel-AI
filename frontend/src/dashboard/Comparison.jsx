@@ -26,7 +26,7 @@ export default function Comparison({ servers }) {
                       </span>
                     ))}
                   </span>
-                  <span className="mt-2 block truncate text-muted" aria-hidden="true">{server.name}</span>
+                  <span className="mt-2 line-clamp-2 wrap-anywhere text-muted" aria-hidden="true">{server.name}</span>
                 </li>
               ))}
             </ul>

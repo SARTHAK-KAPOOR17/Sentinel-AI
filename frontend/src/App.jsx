@@ -7,7 +7,7 @@ import Loading from './components/Loading.jsx';
 import Main from './components/Main.jsx';
 import NotFound from './pages/NotFound.jsx';
 import SignIn from './pages/SignIn.jsx';
-import { useIsLoadingOptions, useUser } from './queries.js';
+import { useIsLoadingOptions, UserContext, useUser } from './queries.js';
 
 // Visitors do not download the pages that need an account, and the other way round.
 const SignedIn = lazy(() => import('./SignedIn.jsx'));
@@ -40,7 +40,7 @@ function ForVisitors({ user }) {
 
 function ForUsers({ user }) {
   const { pathname, search } = useLocation();
-  return user ? <SignedIn /> : <Navigate to="/" state={{ from: pathname + search }} replace />;
+  return user ? <UserContext value={user}><SignedIn /></UserContext> : <Navigate to="/" state={{ from: pathname + search }} replace />;
 }
 
 export default function App() {

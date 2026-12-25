@@ -52,6 +52,9 @@ export default function History({ server }) {
   const range = RANGES[params.get('range')] ? params.get('range') : usual;
   const { data: history, error, isPlaceholderData } = useHistory(server.id, range);
 
+  // While another range loads, the charts still show the last one, whose steps are
+  // other moments.
+  const point = (step) => setHover(isPlaceholderData ? null : step);
   const chooseRange = (next) => {
     setHover(null);
     setParams({ range: next }, { replace: true });
@@ -79,7 +82,7 @@ export default function History({ server }) {
             {charts.map((chart) => (
               <section key={chart.title} aria-label={chart.title} className="min-w-0 rounded-[22px] border border-line bg-surface p-4 sm:p-6">
                 <h3 className="mb-5 text-xl">{chart.title}</h3>
-                <Chart {...chart} history={history} hover={hover} onHover={setHover} />
+                <Chart {...chart} history={history} hover={hover} onHover={point} />
               </section>
             ))}
           </div>

@@ -53,6 +53,8 @@ test('charts can be read with the keyboard, and show breaks', async ({ page }) =
   await fleet(page).getByRole('link', { name: 'web-01' }).click();
   await page.getByRole('button', { name: '24 hours' }).click();
   const chart = page.getByRole('slider', { name: 'Resource use over time' });
+  // Until the day has loaded, the chart still shows the last minutes.
+  await expect(chart).toHaveAttribute('aria-valuemax', '143');
   await chart.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(chart).toHaveAttribute('aria-valuetext', /^\d\d:\d\d: CPU [\d.]+%, at most [\d.]+%; Memory [\d.]+%/);
@@ -72,7 +74,8 @@ test('pages move, but hold still for people who want less motion', async ({ page
   };
   await page.goto('/');
   await expect(page.locator('canvas')).toBeVisible();
-  expect(await movesOnItsOwn()).toBe(false);
+  // The picture is drawn again when the card gets its final size, but then it rests.
+  await expect.poll(movesOnItsOwn).toBe(false);
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 
   await page.emulateMedia({ reducedMotion: 'no-preference' });

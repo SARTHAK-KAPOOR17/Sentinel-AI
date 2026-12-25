@@ -7,7 +7,7 @@ import { Checkbox, Field, FormError, onSubmit } from '../components/Form.jsx';
 import Page from '../components/Page.jsx';
 import Panel from '../components/Panel.jsx';
 import { formatDate } from '../lib/format.js';
-import { leave, setUser, useAction, useOptions, useUser } from '../queries.js';
+import { leave, setUser, useAction, useOptions, useSignedInUser } from '../queries.js';
 
 function Section({ title, text, children }) {
   return (
@@ -128,7 +128,7 @@ function DemoAccount() {
 }
 
 export default function Account() {
-  const { data: user } = useUser();
+  const user = useSignedInUser();
   const { email } = useOptions();
   if (user.role === 'demo') return <DemoAccount />;
   const providers = [user.signsInWith.google && 'Google', user.signsInWith.github && 'GitHub'].filter(Boolean).join(' and ');

@@ -10,11 +10,13 @@ import { useHistory } from '../queries.js';
 
 const PULSE = [{ name: 'cpu', label: 'CPU', color: 'text-cyan-400' }];
 const SHOWN_ALERTS = 4;
+// Side by side, unless the window leaves too little room for both.
+const HALF = 'lg:max-xl:col-span-2';
 const number = (value) => formatValue(value, 'number');
 
-function Box({ title, note, children }) {
+function Box({ title, note, width = '', children }) {
   return (
-    <div className="min-w-0 rounded-3xl border border-cyan-300/15 bg-slate-950/70 p-4">
+    <div className={`min-w-0 rounded-3xl border border-cyan-300/15 bg-slate-950/70 p-4 ${width}`}>
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="caption text-sm">{title}</h3>
         {note ? <span className="text-sm text-muted">{note}</span> : null}
@@ -28,7 +30,7 @@ function CpuPulse({ server }) {
   const [hover, setHover] = useState(null);
   const { data: history } = useHistory(server.id, 'live');
   return (
-    <Box title="CPU pulse" note={server.status === 'Offline' ? 'Before it stopped' : 'Now'}>
+    <Box title="CPU pulse" note={server.status === 'Offline' ? 'Before it stopped' : 'Now'} width="sm:col-span-2">
       <p className="mt-1 mb-4 text-muted">CPU use over the latest readings</p>
       <div className="min-h-48">
         {history ? <Chart title="CPU pulse" series={PULSE} unit="percent" history={history} hover={hover} onHover={setHover} height="h-36" /> : null}
@@ -39,7 +41,7 @@ function CpuPulse({ server }) {
 
 function ResourceLoad({ server }) {
   return (
-    <Box title="Resource load" note={server.status === 'Offline' ? 'Last values' : 'Live'}>
+    <Box title="Resource load" note={server.status === 'Offline' ? 'Last values' : 'Live'} width={HALF}>
       <ul className="mt-4 grid grid-cols-3 gap-3 text-center">
         {RESOURCES.map(({ name, label }) => (
           <li key={name}>
@@ -71,9 +73,9 @@ export default function RiskRadar({ server, servers }) {
           <p className="mt-2 text-3xl font-semibold tabular-nums">{alerts.length}</p>
           <p className="mt-1 text-muted">Across all your servers</p>
         </Box>
-        <div className="min-w-0 sm:col-span-2"><CpuPulse server={server} /></div>
+        <CpuPulse server={server} />
         <ResourceLoad server={server} />
-        <Box title="Needs attention">
+        <Box title="Needs attention" width={HALF}>
           {alerts.length ? (
             <ul className="mt-4 space-y-2.5">
               {alerts.slice(0, SHOWN_ALERTS).map(({ id, serverId, name, message }) => (

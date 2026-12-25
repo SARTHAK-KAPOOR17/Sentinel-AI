@@ -13,14 +13,14 @@ export default function ActiveAlerts({ servers }) {
       {alerts.length ? (
         <ul className="grid gap-3">
           {alerts.map(({ id, severity, message, advice, openedAt, server }) => (
-            <li key={id} className={`flex items-center justify-between gap-4 px-4.5 py-4 ${boxClass}`}>
-              <div className="min-w-0">
-                <Link to={`/servers/${server.id}`} className="font-bold hover:underline">{server.name}</Link>
-                <p className="text-muted">{message}</p>
-                <p>{advice}</p>
-                <p className="mt-1 text-sm text-muted">For {formatDuration(now - new Date(openedAt))}</p>
+            <li key={id} className={`px-4.5 py-4 ${boxClass}`}>
+              <div className="flex items-start justify-between gap-4">
+                <Link to={`/servers/${server.id}`} className="min-w-0 font-bold hover:underline">{server.name}</Link>
+                <Pill state={severity} />
               </div>
-              <Pill state={severity} />
+              <p className="text-muted">{message}</p>
+              <p>{advice}</p>
+              <p className="mt-1 text-sm text-muted">For {formatDuration(now - new Date(openedAt))}</p>
             </li>
           ))}
         </ul>

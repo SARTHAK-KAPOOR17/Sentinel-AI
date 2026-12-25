@@ -18,7 +18,7 @@ import { wantsLessMotion } from '../lib/motion.js';
 import { downloadReport } from '../lib/report.js';
 import { summarize } from '../lib/summary.js';
 import { byUrgency, describeServers } from '../lib/words.js';
-import { useServers, useUser } from '../queries.js';
+import { useServers, useSignedInUser } from '../queries.js';
 
 const DIALOGS = { edit: EditServer, key: ReplaceKey, delete: DeleteServer };
 
@@ -103,7 +103,7 @@ function Panels({ servers, user }) {
 
 export default function Dashboard() {
   const { data: servers, error, refetch } = useServers();
-  const { data: user } = useUser();
+  const user = useSignedInUser();
   if (!servers) return error ? <LoadError title="Your servers cannot be loaded" error={error} onRetry={refetch} /> : <Loading />;
   if (!servers.length) return <NoServers canChange={user.role !== 'demo'} />;
   return <Panels servers={servers} user={user} />;

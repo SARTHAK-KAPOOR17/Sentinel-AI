@@ -6,7 +6,7 @@ import { FormError, onSubmit } from '../components/Form.jsx';
 import Page from '../components/Page.jsx';
 import Panel from '../components/Panel.jsx';
 import ServerFields, { readServerFields } from '../components/ServerFields.jsx';
-import { reloadServers, useAction, useServers, useUser } from '../queries.js';
+import { reloadServers, useAction, useServers, useSignedInUser } from '../queries.js';
 
 function Connect({ added }) {
   const server = useServers().data?.find(({ id }) => id === added.id);
@@ -23,7 +23,7 @@ function Connect({ added }) {
 }
 
 export default function NewServer() {
-  const isDemo = useUser().data?.role === 'demo';
+  const isDemo = useSignedInUser().role === 'demo';
   const add = useAction((values) => api.addServer(readServerFields(values)), reloadServers);
   if (isDemo) return <Navigate to="/account" replace />;
   if (add.data) return <Connect added={add.data} />;

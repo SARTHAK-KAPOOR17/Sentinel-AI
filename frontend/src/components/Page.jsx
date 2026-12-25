@@ -2,7 +2,7 @@ import { use, useState } from 'react';
 import { Link, NavLink } from 'react-router';
 import { SOURCE_URL } from '../api.js';
 import useTitle from '../lib/useTitle.js';
-import { LiveContext, signOut, useServers, useUser } from '../queries.js';
+import { LiveContext, signOut, useServers, useSignedInUser } from '../queries.js';
 import Button, { buttonClass } from './Button.jsx';
 
 function LiveSign() {
@@ -44,7 +44,7 @@ function Navigation({ user }) {
 
 // The large panel at the top of every page after signing in.
 function Header({ title, text, note, actions }) {
-  const { data: user } = useUser();
+  const user = useSignedInUser();
   // Short titles stay on one line beside the buttons. Long names need more room.
   const size = title.length > 24 ? 'text-4xl' : 'text-[clamp(2.65rem,4.4vw,5.25rem)] xl:whitespace-nowrap';
   return (

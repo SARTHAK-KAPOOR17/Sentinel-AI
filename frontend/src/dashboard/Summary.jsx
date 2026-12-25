@@ -19,9 +19,9 @@ const CARDS = [
 export default function Summary({ servers }) {
   const summary = summarize(servers);
   return (
-    <dl aria-label="All servers" className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-6 xl:grid-cols-8">
+    <dl aria-label="All servers" className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:gap-6 xl:grid-cols-8">
       {CARDS.map(({ name, label, format, edge = 'border-line', color }, index) => (
-        <div key={name} className={`flex animate-rise flex-col justify-between gap-3 rounded-[18px] border bg-surface p-5 sm:p-6 xl:px-5 ${edge}`} style={{ animationDelay: `${index * 60}ms` }}>
+        <div key={name} className={`flex animate-rise flex-col justify-between gap-3 rounded-[18px] border bg-surface p-5 lg:p-6 xl:px-5 ${edge}`} style={{ animationDelay: `${index * 60}ms` }}>
           <dt className="text-sm font-bold text-muted xl:tracking-tight">{label}</dt>
           <dd className={`text-[1.9rem] leading-none font-bold tabular-nums ${color && summary[name] ? color : ''}`}>
             <Glide value={summary[name]} format={format} />

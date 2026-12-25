@@ -33,6 +33,11 @@ export const useOptions = () => useOptionsQuery().data ?? {};
 export const useIsLoadingOptions = () => useOptionsQuery().isPending;
 export const useDemo = () => useQuery({ queryKey: ['demo'], queryFn: api.getDemo, refetchInterval: 10 * SECOND });
 
+// The user of the pages that need an account. They get it from the check that lets them
+// in, so that none of them is ever drawn without a user, not even as a session ends.
+export const UserContext = createContext(null);
+export const useSignedInUser = () => use(UserContext);
+
 // Whether live updates arrive. Without them, the pages ask again and again.
 export const LiveContext = createContext(true);
 export function useServers() {
