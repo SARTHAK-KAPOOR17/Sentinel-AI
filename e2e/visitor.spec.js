@@ -81,7 +81,7 @@ test('pages move, but hold still for people who want less motion', async ({ page
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.reload();
   await expect(page.locator('canvas')).toBeVisible();
-  expect(await movesOnItsOwn()).toBe(true);
+  await expect.poll(movesOnItsOwn).toBe(true);
   expect(await page.evaluate(() => document.getAnimations().length)).toBeGreaterThan(0);
 });
 

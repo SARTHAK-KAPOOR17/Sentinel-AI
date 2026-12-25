@@ -29,8 +29,9 @@ export default function Scene({ draw, sharpness = 2, className }) {
     const loop = (now) => {
       request = requestAnimationFrame(loop);
       const passed = now - last;
-      // A little less than a frame, because screens do not keep the time exactly.
-      if (passed < FRAME - 4) return;
+      // A little less than a frame, because screens do not keep the time exactly. The
+      // browser may also say that the drawing is visible before it says how large it is.
+      if (!size || passed < FRAME - 4) return;
       last = now;
       late = passed > 3 * FRAME ? late + 1 : 0;
       paint(now / 1000);
@@ -46,7 +47,7 @@ export default function Scene({ draw, sharpness = 2, className }) {
     });
     const watching = new IntersectionObserver(([{ isIntersecting }]) => {
       cancelAnimationFrame(request);
-      if (isIntersecting && size && !wantsLessMotion()) request = requestAnimationFrame(loop);
+      if (isIntersecting && !wantsLessMotion()) request = requestAnimationFrame(loop);
     });
     resizing.observe(canvas);
     watching.observe(canvas);
