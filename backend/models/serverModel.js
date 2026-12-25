@@ -58,13 +58,16 @@ export async function listServersWithReadings(userId, limit) {
 
 export async function saveReadings(serverId, host, readings) {
   const column = (key) => readings.map((reading) => reading[key]);
-  // Agents send a reading's age rather than a clock time, so a wrong clock on
-  // the monitored machine cannot corrupt the history.
+  // One statement, so the readings and the server's "last seen" time are saved
+  // together or not at all, in a single trip to the database.
   await db.query(
-    `INSERT INTO telemetry (server_id, recorded_at, cpu, ram, disk, temperature, network, latency, processes, uptime_hours)
-     SELECT $1::uuid, NOW() - make_interval(secs => r.age), r.cpu, r.ram, r.disk, r.temperature, r.network, r.latency, r.processes, r.uptime_hours
-     FROM unnest($2::float8[], $3::float8[], $4::float8[], $5::float8[], $6::float8[], $7::float8[], $8::float8[], $9::int[], $10::float8[])
-       AS r(age, cpu, ram, disk, temperature, network, latency, processes, uptime_hours)`,
+    `WITH saved AS (
+       INSERT INTO telemetry (server_id, recorded_at, cpu, ram, disk, temperature, network, latency, processes, uptime_hours)
+       SELECT $1::uuid, NOW() - make_interval(secs => r.age), r.cpu, r.ram, r.disk, r.temperature, r.network, r.latency, r.processes, r.uptime_hours
+       FROM unnest($2::float8[], $3::float8[], $4::float8[], $5::float8[], $6::float8[], $7::float8[], $8::float8[], $9::int[], $10::float8[])
+         AS r(age, cpu, ram, disk, temperature, network, latency, processes, uptime_hours)
+     )
+     UPDATE servers SET last_seen_at = NOW(), hostname = COALESCE($11, hostname), os = COALESCE($12, os) WHERE id = $1`,
     [
       serverId,
       column('ageSeconds'),
@@ -75,12 +78,10 @@ export async function saveReadings(serverId, host, readings) {
       column('network'),
       column('latency'),
       column('processes'),
-      column('uptimeHours')
+      column('uptimeHours'),
+      host.hostname,
+      host.os
     ]
-  );
-  await db.query(
-    'UPDATE servers SET last_seen_at = NOW(), hostname = COALESCE($2, hostname), os = COALESCE($3, os) WHERE id = $1',
-    [serverId, host.hostname, host.os]
   );
 }
 

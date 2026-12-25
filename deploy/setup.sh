@@ -49,7 +49,7 @@ set_setting() {
   sed -i "/^$1=/d" .env
   printf '%s=%s\n' "$1" "$2" >> .env
 }
-for name in POSTGRES_PASSWORD JWT_SECRET SESSION_SECRET; do
+for name in POSTGRES_PASSWORD JWT_SECRET; do
   [[ -n $(setting "$name") ]] || set_setting "$name" "$(openssl rand -hex 32)"
 done
 set_setting DOMAIN "$domain"

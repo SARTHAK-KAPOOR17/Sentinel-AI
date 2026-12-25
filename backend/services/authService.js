@@ -18,33 +18,10 @@ const PASSWORD_KEY_LENGTH = 32;
 const PASSWORD_DIGEST = 'sha256';
 const EMAIL_IN_USE_MESSAGE = 'An account already exists for this email. Sign in the way you first signed up.';
 
-function normalizeEmail(email = '') {
-  return String(email).trim().toLowerCase();
-}
-
 function publicUser(user) {
   if (!user) return null;
   const { password: _password, ...safeUser } = user;
   return safeUser;
-}
-
-export function validateCredentialInput({ name, email, password }, mode = 'signup') {
-  const normalizedEmail = normalizeEmail(email);
-  const errors = [];
-
-  if (mode === 'signup' && (!name || String(name).trim().length < 2)) {
-    errors.push('Name must be at least 2 characters.');
-  }
-
-  if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-    errors.push('Enter a valid email address.');
-  }
-
-  if (!password || String(password).length < 8) {
-    errors.push('Password must be at least 8 characters.');
-  }
-
-  return { normalizedEmail, errors };
 }
 
 export function hashPassword(password) {
@@ -75,29 +52,19 @@ export function verifyPassword(password, storedHash = '') {
 }
 
 export async function registerCredentialUser({ name, email, password }) {
-  const { normalizedEmail, errors } = validateCredentialInput({ name, email, password }, 'signup');
-  if (errors.length) {
-    return { success: false, status: 400, message: errors[0] };
-  }
-
   // Any existing account blocks sign-up, including Google and GitHub ones:
   // typing an email address does not prove that you own it.
-  if (await findUserByEmail(normalizedEmail)) {
+  if (await findUserByEmail(email)) {
     return { success: false, status: 409, message: EMAIL_IN_USE_MESSAGE };
   }
 
-  const user = await createCredentialUser(String(name).trim(), normalizedEmail, hashPassword(password), 'operator');
+  const user = await createCredentialUser(name, email, hashPassword(password), 'operator');
 
   return { success: true, user: publicUser(user) };
 }
 
 export async function authenticateCredentialUser({ email, password }) {
-  const { normalizedEmail, errors } = validateCredentialInput({ email, password }, 'signin');
-  if (errors.length) {
-    return { success: false, status: 400, message: errors[0] };
-  }
-
-  const user = await findUserByEmail(normalizedEmail);
+  const user = await findUserByEmail(email);
   if (!user?.password || !verifyPassword(password, user.password)) {
     return { success: false, status: 401, message: 'Invalid email or password.' };
   }

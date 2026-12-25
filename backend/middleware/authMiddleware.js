@@ -1,4 +1,5 @@
 import { findUserById } from '../services/authService.js';
+import { readCookie } from './cookies.js';
 import { AUTH_TOKEN_COOKIE, verifyAuthToken } from '../services/jwtService.js';
 
 function getBearerToken(req) {
@@ -11,11 +12,7 @@ function getBearerToken(req) {
 }
 
 export async function authenticate(req, res, next) {
-  if (req.isAuthenticated?.() && req.user) {
-    return next();
-  }
-
-  const token = getBearerToken(req) || req.cookies?.[AUTH_TOKEN_COOKIE];
+  const token = getBearerToken(req) || readCookie(req, AUTH_TOKEN_COOKIE);
 
   if (!token) {
     return res.status(401).json({ success: false, message: 'Sign in to continue' });
