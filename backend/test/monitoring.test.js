@@ -53,6 +53,29 @@ test('one CPU spike does not raise an alert', async () => {
   assert.equal(data.status, 'Healthy');
 });
 
+test('the what-if test adds load to the present readings, and uses the limits of the server', async () => {
+  const session = await signUp('curious');
+  const { id, apiKey } = await addServer(session);
+  const whatIf = (query) => call('GET', `/api/servers/${id}/what-if${query}`, { session });
+  assert.equal((await whatIf('')).status, 409);
+
+  await ingest(apiKey, [{ ...READING, cpu: 40, ram: 50, disk: 30 }]);
+  const { data: server } = await call('GET', `/api/servers/${id}`, { session });
+  assert.equal((await whatIf('')).data.risk, server.risk);
+  const { data: busy } = await whatIf('?cpu=50');
+  assert.deepEqual([busy.status, busy.risk, busy.cause], ['Critical', 85, 'CPU is at 90%']);
+  // Nothing uses more than everything.
+  assert.equal((await whatIf('?cpu=10&ram=100')).data.cause, 'Memory is at 100%');
+
+  await call('PATCH', `/api/servers/${id}`, { session, body: { cpuLimit: 60 } });
+  assert.equal((await whatIf('?cpu=20')).data.status, 'Critical');
+  for (const query of ['?cpu=-1', '?ram=101', '?cpu=lots']) assert.equal((await whatIf(query)).status, 400, query);
+  const stranger = await signUp('what-if-stranger');
+  assert.equal((await call('GET', `/api/servers/${id}/what-if`, { session: stranger })).status, 404);
+  // Nothing of it is stored.
+  assert.equal((await call('GET', `/api/servers/${id}`, { session })).data.cpu, 40);
+});
+
 test('a silent server goes offline without a score', async () => {
   const session = await signUp('silent');
   const { id, apiKey } = await addServer(session);

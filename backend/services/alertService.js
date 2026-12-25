@@ -25,12 +25,15 @@ function describeCause({ cause, value }) {
   return `${RESOURCES[cause].label} reached ${value}${RESOURCES[cause].unit}`;
 }
 
+const adviceFor = (cause) => (cause === 'offline' ? 'Check that it is on and connected, and that the agent is running.' : RESOURCES[cause].advice);
+
 export const describeAlert = (row) => ({
   id: row.id,
   serverId: row.server_id,
   cause: row.cause,
   severity: row.severity,
   message: describeCause(row),
+  advice: adviceFor(row.cause),
   openedAt: row.opened_at,
   closedAt: row.closed_at
 });
@@ -100,12 +103,11 @@ function writeEmail(alert) {
   const isOffline = cause === 'offline';
   const problem = isOffline ? `${name} stopped reporting` : `${name}: ${describeCause(alert)}`;
   const solution = isOffline ? `${name} is reporting again` : `${name}: ${RESOURCES[cause]?.label} is back to normal`;
-  const advice = isOffline ? 'Check that it is on and connected, and that the agent is running.' : RESOURCES[cause].advice;
   return {
     subject: alert.closed_at ? `Resolved: ${solution}` : problem,
     paragraphs: [
       `Hello ${owner},`,
-      alert.closed_at ? `${solution}.` : `${problem}. ${advice}`,
+      alert.closed_at ? `${solution}.` : `${problem}. ${adviceFor(cause)}`,
       'You can switch these emails off on your account page.'
     ],
     button: { label: `Open ${name}`, url: `${config.frontendOrigin}/servers/${id}` }

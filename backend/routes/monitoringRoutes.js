@@ -2,7 +2,7 @@ import express from 'express';
 import { AppError } from '../middleware/errors.js';
 import { limitRequests, SECOND } from '../middleware/rateLimit.js';
 import { createServer, deleteServer, replaceApiKey, saveReadings, updateServer } from '../models/serverModel.js';
-import { alertFilter, historyInput, parse, serverChanges, serverId, serverInput, telemetryInput } from '../schemas.js';
+import { alertFilter, extraLoadInput, historyInput, parse, serverChanges, serverId, serverInput, telemetryInput } from '../schemas.js';
 import { listAlerts, restartAlerts, updateAlerts } from '../services/alertService.js';
 import { cached } from '../services/cache.js';
 import { getDemoUser, isDemoEnabled } from '../services/demoService.js';
@@ -19,6 +19,7 @@ import {
   listOwnServers
 } from '../services/monitoringService.js';
 import { getRecentReadings, rememberReadings } from '../services/recentReadings.js';
+import { assessExtraLoad } from '../services/riskService.js';
 
 const FOREIGN_KEY_VIOLATION = '23503';
 const serverNotFound = () => new AppError(404, 'This server does not exist.');
@@ -126,6 +127,15 @@ dashboardRouter.get('/servers/:id/history', async (req, res) => {
   const server = await findOwnServer(req.user.id, req.params.id);
   if (!server) throw serverNotFound();
   res.json(await getHistory(server, range));
+});
+
+// Answers "what if it had more to do?". It only calculates, so the demo can use it too.
+dashboardRouter.get('/servers/:id/what-if', async (req, res) => {
+  const extra = parse(extraLoadInput, req.query, { showField: true });
+  const server = await getServer(req.user.id, req.params.id);
+  if (!server) throw serverNotFound();
+  if (server.risk === null) throw new AppError(409, 'This server is not reporting at the moment.');
+  res.json(assessExtraLoad(server, extra));
 });
 
 dashboardRouter.post('/servers/:id/rotate-key', async (req, res) => {

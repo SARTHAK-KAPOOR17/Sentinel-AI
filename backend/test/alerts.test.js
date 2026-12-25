@@ -50,6 +50,7 @@ test('a lasting problem opens one alert, a short spike does not', async () => {
   const [alert, ...others] = await alertsOf(session);
   assert.equal(others.length, 0);
   assert.deepEqual([alert.serverId, alert.cause, alert.severity, alert.message, alert.closedAt], [busy.id, 'ram', 'critical', 'Memory reached 95%', null]);
+  assert.match(alert.advice, /memory leak/);
 
   // The problem continues, so nothing new opens. When it is over, the alert closes.
   await pause(1100);
