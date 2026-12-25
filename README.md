@@ -56,6 +56,7 @@ Open http://localhost:8080. This starts three containers:
 | `web` | nginx: serves the dashboard and passes API traffic to the backend. The only one reachable from outside |
 | `backend` | The API, in production mode |
 | `db` | PostgreSQL 17, with its data in a Docker volume |
+| `cache` | Redis 8 for data that is read often, and for counting requests. The app also works without it, only slower |
 
 `docker compose down` stops everything and keeps the data. Adding `-v` **deletes the data** too. The database password is set on the first start, so changing it in `.env` later stops the backend from connecting.
 
@@ -100,7 +101,7 @@ Windows does not expose temperature sensors to the agent, so temperature shows a
 npm test --prefix backend
 ```
 
-The tests start the real server with a temporary in-memory database.
+The tests start the real server with a temporary in-memory database. The Redis tests need a Redis server that may be emptied, and are skipped without one: `TEST_REDIS_URL=redis://localhost:6379`.
 
 On every pull request, [GitHub Actions](.github/workflows/tests.yml) runs these tests on Node.js 22 and 26. A [second workflow](.github/workflows/docker.yml) builds the containers, reports the test machine with the real agent, and checks that the data survives replacing every container. It also runs the deployment script on clean Ubuntu machines.
 
@@ -110,7 +111,7 @@ On every pull request, [GitHub Actions](.github/workflows/tests.yml) runs these 
 npm run load-test
 ```
 
-With 100 signed-in users at once, the app answers about 850 dashboard requests per second on a laptop, 99% of them within about 160 ms and none failing. The [load test report](docs/load-test.md) explains how this is measured, and the bug it uncovered.
+With 100 signed-in users at once, the app answers about 1,400 dashboard requests per second on a laptop, 99% of them within about 110 ms and none failing. The [load test report](docs/load-test.md) explains how this is measured, what Redis changed, and the bug it uncovered.
 
 ## Risk score
 
@@ -175,6 +176,7 @@ Without Docker, put these in `backend/.env`. Docker Compose sets them from the r
 | `DATABASE_URL` | unset | PostgreSQL connection string |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | unset | Alternative to `DATABASE_URL` |
 | `DB_SSL` | `false` | Set to `true` if the database requires SSL |
+| `REDIS_URL` | unset | Redis server for the cache and the request limits. Without it, the backend uses its own memory, which is enough for a single one |
 | `DEMO_LOGIN` | `false` | `true` lets visitors open a read-only demo account |
 | `API_REQUESTS_PER_MINUTE` | `300` | Limit per user. One address may send four times as many |
 | `OFFLINE_AFTER_SECONDS` | `40` | Silence before a server counts as offline |
@@ -188,7 +190,7 @@ Tables are created and updated on startup, step by step, from the files in `back
 
 **On your own server,** one script installs everything, with HTTPS and a live demo. See the [deployment guide](docs/deploy.md).
 
-**On hosting services,** run the `backend` and `web` containers with a PostgreSQL database and the settings above. The pages and the API must share one address, which nginx in the `web` container takes care of.
+**On hosting services,** run the `backend` and `web` containers with a PostgreSQL database, a Redis server and the settings above. The pages and the API must share one address, which nginx in the `web` container takes care of.
 
 In production, the backend refuses to start with a missing or short `JWT_SECRET`.
 
