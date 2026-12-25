@@ -2,3 +2,9 @@
 	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy web:80
 }
+
+# A certificate belongs to a name, so opening the site by the server's number ends
+# in a security warning. Send those visitors to the name instead.
+http:// {
+	redir https://{$DOMAIN}{uri} permanent
+}

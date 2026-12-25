@@ -1,7 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
-import AnimatedBackground from '../components/AnimatedBackground';
 import AuthContext from '../context/AuthContext';
 import { getSignInOptions } from '../services/authService.js';
 
@@ -96,27 +94,17 @@ export default function Login() {
 
   return (
     <main className="auth-shell relative min-h-screen overflow-hidden bg-[#02050d] text-slate-100">
-      <AnimatedBackground />
-      <div className="dashboard-radar-sweep auth-radar-sweep" aria-hidden="true" />
-
       <div className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_50%_45%,transparent_0%,rgba(2,5,13,0.2)_46%,rgba(0,0,0,0.68)_100%)]" />
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-40 bg-gradient-to-b from-black/45 to-transparent" />
 
       <div className="relative z-20 flex min-h-screen items-center justify-center px-6 py-10">
-        <motion.div
-          className="auth-card relative w-full max-w-[620px] overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-white/5 p-10 shadow-[0_45px_120px_rgba(8,30,79,0.45)] ring-1 ring-cyan-400/10 backdrop-blur-[32px]"
-          animate={{ y: [0, -8, 0] }}
-          transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+        <div
+          className="auth-card relative w-full max-w-[620px] overflow-hidden rounded-[2rem] border border-cyan-300/20 bg-white/5 p-10 shadow-[0_45px_120px_rgba(8,30,79,0.45)] ring-1 ring-cyan-400/10"
         >
           <div className="pointer-events-none absolute inset-0 rounded-[2rem] border border-cyan-400/30 shadow-[0_0_60px_rgba(34,211,238,0.22)]" />
-          <motion.div
-            className="pointer-events-none absolute inset-x-10 top-6 h-14 rounded-full bg-cyan-400/10 blur-3xl opacity-90"
-            animate={{ opacity: [0.75, 0.92, 0.75], scale: [1, 1.05, 1] }}
-            transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
-          />
           <div className="pointer-events-none absolute inset-x-8 top-0 h-1 rounded-full bg-gradient-to-r from-cyan-300 via-sky-400 to-violet-400 blur-xl opacity-70" />
           <div className="pointer-events-none absolute inset-x-10 inset-y-10 bg-white/5 blur-xl" />
-          <div className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(0deg,rgba(56,189,248,0.08),rgba(56,189,248,0.08)_1px,transparent_1px,transparent_22px),repeating-linear-gradient(90deg,rgba(255,255,255,0.06),rgba(255,255,255,0.06)_1px,transparent_1px,transparent_22px)] opacity-30 animate-pulse" />
+          <div className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(0deg,rgba(56,189,248,0.08),rgba(56,189,248,0.08)_1px,transparent_1px,transparent_22px),repeating-linear-gradient(90deg,rgba(255,255,255,0.06),rgba(255,255,255,0.06)_1px,transparent_1px,transparent_22px)] opacity-30" />
           <div className="pointer-events-none absolute left-0 top-0 h-24 w-1/2 rounded-br-[3rem] bg-white/10 blur-2xl" />
           <div className="pointer-events-none absolute right-0 bottom-0 h-14 w-2/3 rounded-tl-[3rem] bg-cyan-200/5 blur-2xl opacity-90" />
           <div className="relative space-y-6">
@@ -249,16 +237,13 @@ export default function Login() {
                 </p>
               )}
 
-              <motion.button
+              <button
                 type="submit"
                 disabled={isSubmitting}
-                whileHover={{ y: -2, scale: 1.01 }}
                 className="inline-flex w-full items-center justify-center rounded-[1.5rem] bg-gradient-to-r from-cyan-400 via-slate-200 to-fuchsia-500 px-6 py-4 text-sm font-semibold text-slate-950 transition duration-300 hover:shadow-[0_25px_80px_rgba(56,189,248,0.34)] focus:outline-none focus:ring-2 focus:ring-cyan-400/30 disabled:cursor-not-allowed disabled:opacity-70"
-                animate={{ boxShadow: ['0_20px_60px_rgba(56,189,248,0.22)', '0_28px_80px_rgba(56,189,248,0.34)', '0_20px_60px_rgba(56,189,248,0.22)'] }}
-                transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
               >
                 {isSubmitting ? (mode === 'signup' ? 'Creating account...' : 'Signing in...') : (mode === 'signup' ? 'Create account' : 'Sign in')}
-              </motion.button>
+              </button>
               <p className="text-center text-xs text-slate-500">
                 {mode === 'signup' ? 'Already have an account? ' : 'New to Sentinel AI? '}
                 <button type="button" onClick={() => switchMode(mode === 'signup' ? 'signin' : 'signup')} className="font-medium text-cyan-300 transition hover:text-cyan-100">
@@ -270,7 +255,7 @@ export default function Login() {
               <Link to="/privacy" className="text-slate-400 transition hover:text-slate-200">Privacy</Link>
             </p>
           </div>
-        </motion.div>
+        </div>
       </div>
     </main>
   );
