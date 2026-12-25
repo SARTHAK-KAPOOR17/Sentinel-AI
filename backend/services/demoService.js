@@ -2,7 +2,7 @@ import { config } from '../config/env.js';
 import { AppError } from '../middleware/errors.js';
 import { createServer, findServerByName, replaceApiKey } from '../models/serverModel.js';
 import { createDemoUser, findUserByEmail } from '../models/userModel.js';
-import { createApiKey, hashApiKey } from './monitoringService.js';
+import { createApiKey, forgetServer, hashApiKey } from './monitoringService.js';
 
 const DEMO_EMAIL = 'demo@sentinel.local';
 
@@ -25,9 +25,9 @@ export async function addDemoServer({ name, role = 'Application', environment = 
   const apiKey = createApiKey();
   const existing = await findServerByName(userId, name);
   if (existing) {
-    await replaceApiKey(userId, existing.id, hashApiKey(apiKey));
+    await forgetServer(await replaceApiKey(userId, existing.id, hashApiKey(apiKey)));
   } else {
-    await createServer({ userId, name, role, environment, apiKeyHash: hashApiKey(apiKey) });
+    await forgetServer(await createServer({ userId, name, role, environment, apiKeyHash: hashApiKey(apiKey) }));
   }
   return apiKey;
 }

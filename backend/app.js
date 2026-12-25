@@ -9,9 +9,11 @@ import './config/passport.js';
 import { authenticate } from './middleware/authMiddleware.js';
 import { handleError, notFound } from './middleware/errors.js';
 import { logRequests, measureRequests } from './middleware/requestLog.js';
+import { limitRequests } from './middleware/rateLimit.js';
 import { refuseOtherSites } from './middleware/sameSite.js';
 import authRoutes from './routes/authRoutes.js';
 import { dashboardRouter, ingestRouter } from './routes/monitoringRoutes.js';
+import { isCacheReady } from './services/cache.js';
 import { readOnlyForDemo } from './services/demoService.js';
 import { sendMetrics } from './services/metrics.js';
 
@@ -26,7 +28,8 @@ export function createApp() {
   app.get('/health', (_req, res) => res.json({ success: true, service: 'sentinel-ai-api' }));
   app.get('/health/ready', async (_req, res) => {
     await query('SELECT 1');
-    res.json({ success: true, database: 'ok' });
+    // The app works without the cache, only slower, so that is not a failure.
+    res.json({ success: true, database: 'ok', cache: isCacheReady() ? 'ok' : 'unavailable' });
   });
   app.get('/metrics', sendMetrics);
 
@@ -45,7 +48,8 @@ export function createApp() {
   );
   app.use(passport.initialize(), passport.session());
   app.use('/auth', authRoutes);
-  app.use('/api', authenticate, readOnlyForDemo, dashboardRouter);
+  const limitPerUser = limitRequests({ name: 'api', max: config.apiRequestsPerMinute, seconds: 60, by: (req) => req.user.id });
+  app.use('/api', authenticate, limitPerUser, readOnlyForDemo, dashboardRouter);
 
   app.use(notFound, handleError);
   return app;

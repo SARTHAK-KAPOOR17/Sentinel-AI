@@ -65,6 +65,17 @@ jobs:
           curl -fsS -H "Authorization: Bearer $token" "$APP/api/dashboard" > dashboard.json
           jq -e '.servers | length == 1 and .[0].hostname != null and .[0].ram > 0' dashboard.json
 
+      - name: Keep working without the cache
+        run: |
+          curl -fsS "$APP/health/ready" | jq -e '.cache == "ok"'
+          docker compose stop cache
+          token=$(curl -fsS -H 'Content-Type: application/json' "$APP/auth/login" \
+            -d '{"email":"ci@example.test","password":"ci-password-1"}' | jq -er .token)
+          curl -fsS -H "Authorization: Bearer $token" "$APP/api/dashboard" | jq -e '.servers[0].ram > 0'
+          curl -fsS "$APP/health/ready" | jq -e '.cache == "unavailable"'
+          docker compose start cache
+          timeout 30 bash -c 'until curl -fsS "$APP/health/ready" | jq -e ".cache == \"ok\"" > /dev/null; do sleep 1; done'
+
       - name: Keep data when every container is replaced
         run: |
           docker compose down

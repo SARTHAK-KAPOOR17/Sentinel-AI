@@ -1,4 +1,5 @@
 import { findUserById } from '../services/authService.js';
+import { cached } from '../services/cache.js';
 import { AUTH_TOKEN_COOKIE, verifyAuthToken } from '../services/jwtService.js';
 
 function getBearerToken(req) {
@@ -23,7 +24,7 @@ export async function authenticate(req, res, next) {
 
   try {
     const payload = verifyAuthToken(token);
-    const user = await findUserById(payload.sub);
+    const user = await cached(`user:${payload.sub}`, 60, () => findUserById(payload.sub));
 
     if (!user) {
       return res.status(401).json({ success: false, message: 'Your session expired. Sign in again.' });

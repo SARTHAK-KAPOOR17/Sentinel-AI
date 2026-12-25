@@ -57,13 +57,13 @@ test('mistakes are explained, and unexpected errors reveal no details', async ()
   assert.equal((await call('GET', '/nowhere')).status, 404);
 
   const token = await signUp('unlucky');
-  await query('ALTER TABLE telemetry RENAME TO telemetry_away');
+  await query('ALTER TABLE servers RENAME TO servers_away');
   const failed = await call('GET', '/api/dashboard', { token });
-  await query('ALTER TABLE telemetry_away RENAME TO telemetry');
+  await query('ALTER TABLE servers_away RENAME TO servers');
   assert.equal(failed.status, 500);
   assert.equal(failed.data.message, 'Something went wrong on our side. Please try again.');
   assert.equal(failed.data.requestId, failed.headers.get('x-request-id'));
-  assert.doesNotMatch(JSON.stringify(failed.data), /telemetry/);
+  assert.doesNotMatch(JSON.stringify(failed.data), /relation|servers/);
 });
 
 test('other websites cannot act in a user\'s name', async () => {
@@ -76,7 +76,7 @@ test('other websites cannot act in a user\'s name', async () => {
 });
 
 test('the health checks and the metrics answer', async () => {
-  assert.deepEqual((await call('GET', '/health/ready')).data, { success: true, database: 'ok' });
+  assert.deepEqual((await call('GET', '/health/ready')).data, { success: true, database: 'ok', cache: 'ok' });
   const { apiKey } = await addServer(await signUp('measured'));
   assert.equal((await sendReadings(apiKey, [READING])).status, 202);
   const { data } = await call('GET', '/metrics');

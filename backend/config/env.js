@@ -24,6 +24,7 @@ const environment = z.object({
   DB_PASSWORD: text,
   DB_SSL: flag,
   PGLITE_DIR: text,
+  REDIS_URL: text,
 
   JWT_SECRET: text,
   SESSION_SECRET: text,
@@ -35,6 +36,7 @@ const environment = z.object({
   GITHUB_CALLBACK_URL: text,
 
   DEMO_LOGIN: flag,
+  API_REQUESTS_PER_MINUTE: number(300, 1),
   OFFLINE_AFTER_SECONDS: number(40, 1),
   TELEMETRY_RETENTION_DAYS: number(30, 1)
 });
@@ -80,11 +82,13 @@ export function readConfig(source) {
       ssl: env.DB_SSL,
       embeddedDir: env.PGLITE_DIR
     },
+    redisUrl: env.REDIS_URL,
     jwtSecret: secret('JWT_SECRET', env.JWT_SECRET, isProduction),
     sessionSecret: secret('SESSION_SECRET', env.SESSION_SECRET, isProduction),
     google: signInWith(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_CALLBACK_URL || 'http://localhost:5001/auth/google/callback'),
     github: signInWith(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET, env.GITHUB_CALLBACK_URL || 'http://localhost:5001/auth/github/callback'),
     demoLogin: env.DEMO_LOGIN,
+    apiRequestsPerMinute: env.API_REQUESTS_PER_MINUTE,
     offlineAfterSeconds: env.OFFLINE_AFTER_SECONDS,
     retentionDays: env.TELEMETRY_RETENTION_DAYS
   });

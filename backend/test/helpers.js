@@ -13,6 +13,7 @@ export async function startBackend(settings = {}) {
     LOG_LEVEL: 'silent',
     DATABASE_URL: '',
     DB_HOST: '',
+    REDIS_URL: '',
     PGLITE_DIR: 'memory://',
     FRONTEND_ORIGIN: APP_URL,
     GOOGLE_CLIENT_ID: '',
@@ -26,7 +27,7 @@ export async function startBackend(settings = {}) {
 
   await initializeDatabase();
   const httpServer = createServer(createApp());
-  startLiveUpdates(httpServer);
+  await startLiveUpdates(httpServer);
   await new Promise((resolve) => httpServer.listen(0, resolve));
   const url = `http://localhost:${httpServer.address().port}`;
 
