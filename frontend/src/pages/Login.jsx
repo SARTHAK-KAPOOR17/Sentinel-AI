@@ -1,12 +1,26 @@
 import { useContext, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import AuthContext from '../context/AuthContext';
 import { getSignInOptions } from '../services/authService.js';
+
+const SIGN_IN_ERRORS = {
+  google_not_configured: 'Google sign-in is not configured. Use email sign-in or create an account.',
+  github_not_configured: 'GitHub sign-in is not configured. Use email sign-in or create an account.',
+  email_in_use: 'An account already exists for this email. Sign in the way you first signed up.',
+  google_auth: 'Google sign-in could not finish. Use email sign-in, or check backend network access.',
+  github_auth: 'GitHub sign-in could not finish. Use email sign-in, or check backend network access.'
+};
+
+// Google and GitHub sign-in report a problem through ?error= in the address.
+function errorFromAddress() {
+  const code = new URLSearchParams(window.location.search).get('error');
+  return code ? SIGN_IN_ERRORS[code] || 'Sign-in could not finish. Please try again.' : '';
+}
 
 export default function Login() {
   const [mode, setMode] = useState('signin');
   const [form, setForm] = useState({ name: '', email: '', password: '' });
-  const [formError, setFormError] = useState('');
+  const [formError, setFormError] = useState(errorFromAddress);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [available, setAvailable] = useState({});
   const { googleLogin, githubLogin, loginWithJwt, loginToDemo, signupWithJwt } = useContext(AuthContext);
@@ -18,18 +32,7 @@ export default function Login() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const error = params.get('error');
-    if (!error) return;
-
-    const messages = {
-      google_not_configured: 'Google sign-in is not configured. Use email sign-in or create an account.',
-      github_not_configured: 'GitHub sign-in is not configured. Use email sign-in or create an account.',
-      email_in_use: 'An account already exists for this email. Sign in the way you first signed up.',
-      google_auth: 'Google sign-in could not finish. Use email sign-in, or check backend network access.',
-      github_auth: 'GitHub sign-in could not finish. Use email sign-in, or check backend network access.'
-    };
-
-    setFormError(messages[error] || 'Sign-in could not finish. Please try again.');
+    if (!params.has('error')) return;
     params.delete('error');
     const nextSearch = params.toString();
     window.history.replaceState({}, '', `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`);

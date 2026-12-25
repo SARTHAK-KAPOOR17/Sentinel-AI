@@ -31,7 +31,11 @@ export function AuthProvider({ children }) {
       window.history.replaceState({}, '', nextUrl);
     }
 
-    refreshUser();
+    authService
+      .fetchCurrentUser()
+      .then((profile) => setUser(profile.user || null))
+      .catch(() => setUser(null))
+      .finally(() => setLoading(false));
   }, []);
 
   const logout = async () => {

@@ -9,16 +9,20 @@
     "install:all": "npm install --prefix backend && npm install --prefix frontend",
     "load-test": "node load-test/run.mjs",
     "gen-data": "python ./ml/generate_dataset.py",
-    "train-ml": "python ./ml/train_model.py"
+    "train-ml": "python ./ml/train_model.py",
+    "lint": "eslint .",
+    "test": "npm test --prefix backend"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "autocannon": "^9.0.0",
-    "concurrently": "^9.0.1"
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1"
   },
-  "dependencies": {
-    "express-session": "^1.19.0",
-    "passport": "^0.7.0",
-    "passport-github2": "^0.1.12",
-    "passport-google-oauth20": "^2.0.0"
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
   }
 }
