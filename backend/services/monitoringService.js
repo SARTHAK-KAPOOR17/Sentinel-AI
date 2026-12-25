@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'crypto';
 import { config } from '../config/env.js';
 import { findServerByKeyHash, listServers } from '../models/serverModel.js';
-import { describeAlert, getOpenAlerts } from './alertService.js';
+import { alertsOf, describeAlert, getOpenAlerts } from './alertService.js';
 import { cached, forget } from './cache.js';
 import { getRecentReadings } from './recentReadings.js';
 import { assessRisk, averageRecent, ownLimitsOf } from './riskService.js';
@@ -30,7 +30,7 @@ export function findServerByApiKey(key) {
 }
 
 // To be called after a server was added, changed or deleted.
-export const forgetServer = ({ user_id: userId, api_key_hash: keyHash }) => forget(listOf(userId), serverWith(keyHash));
+export const forgetServer = ({ user_id: userId, api_key_hash: keyHash }) => forget(listOf(userId), serverWith(keyHash), ...alertsOf(userId));
 
 // A user's servers as they are stored, without their current state.
 export const listOwnServers = (userId) => cached(listOf(userId), REMEMBER, () => listServers(userId));

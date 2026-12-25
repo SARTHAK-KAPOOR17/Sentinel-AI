@@ -78,6 +78,7 @@ test('alerts can be filtered and paged, and strangers see none', async () => {
   const all = await alertsOf(session);
   assert.deepEqual(all.map(({ serverId, severity }) => [serverId, severity]), [[two.id, 'warning'], [one.id, 'critical'], [one.id, 'critical']]);
   assert.equal((await alertsOf(session, `?server=${two.id}`)).length, 1);
+  assert.equal((await alertsOf(session, '?state=closed')).length, 0);
   assert.deepEqual((await alertsOf(session, `?before=${all[0].id}`)).map(({ id }) => id), [all[1].id, all[2].id]);
 
   const stranger = await signUp('prying');
@@ -85,6 +86,10 @@ test('alerts can be filtered and paged, and strangers see none', async () => {
   assert.deepEqual(await alertsOf(stranger, `?server=${one.id}`), []);
   assert.equal((await call('GET', '/api/alerts?state=maybe', { session })).status, 400);
   assert.equal((await call('GET', '/api/alerts?server=1', { session })).status, 400);
+
+  // The alerts of a deleted server are gone with it.
+  await call('DELETE', `/api/servers/${two.id}`, { session });
+  assert.deepEqual((await alertsOf(session)).map(({ serverId }) => serverId), [one.id, one.id]);
 });
 
 test('a silent server opens an alert, unless its owner does not want that', async () => {
