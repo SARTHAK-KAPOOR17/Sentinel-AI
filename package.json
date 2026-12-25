@@ -11,10 +11,13 @@
     "gen-data": "python ./ml/generate_dataset.py",
     "train-ml": "python ./ml/train_model.py",
     "lint": "eslint .",
-    "test": "npm test --prefix backend"
+    "test": "npm test --prefix backend && npm test --prefix frontend",
+    "test:pages": "node e2e/run.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "autocannon": "^9.0.0",
     "concurrently": "^10.1.0",
     "eslint": "^10.17.0",

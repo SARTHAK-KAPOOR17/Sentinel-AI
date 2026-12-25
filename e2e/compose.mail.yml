@@ -1,0 +1,12 @@
+# A mailbox for tests: it takes every email that the app sends, and delivers none.
+services:
+  mail:
+    image: axllent/mailpit:v1.30
+    ports:
+      - "${MAIL_PORT}:8025"
+
+  backend:
+    environment:
+      SMTP_HOST: mail
+      SMTP_PORT: 1025
+      MAIL_FROM: sentinel@example.test
