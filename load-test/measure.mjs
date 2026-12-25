@@ -11,12 +11,11 @@ const ROUND_SECONDS = 20;
 const AGENT_INTERVAL_SECONDS = 10;
 
 const people = JSON.parse(readFileSync(0, 'utf8'));
-const bearer = (token) => ({ authorization: `Bearer ${token}` });
 
 // Every user must get exactly their own servers, with their history.
 async function checkDashboards() {
-  for (const { token, servers } of people) {
-    const response = await fetch(`${APP}/api/dashboard`, { headers: bearer(token) });
+  for (const { cookie, servers } of people) {
+    const response = await fetch(`${APP}/api/dashboard`, { headers: { cookie } });
     const dashboard = await response.json();
     assert.deepEqual(dashboard.servers.map(({ name }) => name), servers.map(({ name }) => name));
     assert.ok(dashboard.servers.every(({ status, history }) => status === 'Healthy' && history.length === 60));
@@ -31,7 +30,7 @@ function openDashboards(seconds) {
     url: `${APP}/api/dashboard`,
     connections: people.length,
     duration: seconds,
-    setupClient: (client) => client.setHeaders({ ...bearer(people[next++].token), 'accept-encoding': 'gzip' })
+    setupClient: (client) => client.setHeaders({ cookie: people[next++].cookie, 'accept-encoding': 'gzip' })
   });
 }
 
@@ -43,7 +42,7 @@ function reportReadings(seconds) {
   const requests = people.flatMap(({ servers }) => servers).map(({ key }) => ({
     method: 'POST',
     path: '/ingest/telemetry',
-    headers: { ...bearer(key), 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
     body
   }));
   let next = 0;

@@ -1,73 +1,67 @@
 import db from '../config/db.js';
 
-export async function findUserByEmail(email) {
-  const result = await db.query(
-    'SELECT id, name, email, password, google_id, github_id, provider, picture, role, is_verified, created_at, updated_at FROM users WHERE email = $1',
-    [email]
-  );
-  return result.rows[0] || null;
+// The password hash is left out on purpose: only findPasswordHash returns it.
+const COLUMNS = `id, name, email, picture, role, is_verified, session_version, created_at,
+  password IS NOT NULL AS has_password, google_id IS NOT NULL AS has_google, github_id IS NOT NULL AS has_github`;
+const PROVIDER_COLUMNS = { google: 'google_id', github: 'github_id' };
+
+async function findOne(sql, params) {
+  const { rows } = await db.query(sql, params);
+  return rows[0] || null;
 }
 
-export async function findUserById(id) {
-  const result = await db.query(
-    'SELECT id, name, email, google_id, github_id, provider, picture, role, is_verified, created_at, updated_at FROM users WHERE id = $1',
-    [id]
-  );
-  return result.rows[0] || null;
+export const findUserById = (id) => findOne(`SELECT ${COLUMNS} FROM users WHERE id = $1`, [id]);
+
+export const findUserByEmail = (email) => findOne(`SELECT ${COLUMNS} FROM users WHERE email = $1`, [email]);
+
+export const findUserByProvider = (provider, accountId) =>
+  findOne(`SELECT ${COLUMNS} FROM users WHERE ${PROVIDER_COLUMNS[provider]} = $1`, [accountId]);
+
+export async function findPasswordHash(userId) {
+  const user = await findOne('SELECT password FROM users WHERE id = $1', [userId]);
+  return user?.password || null;
 }
 
-export async function findUserByGoogleId(googleId) {
-  const result = await db.query(
-    'SELECT id, name, email, google_id, github_id, provider, picture, role, is_verified, created_at, updated_at FROM users WHERE google_id = $1',
-    [googleId]
+export function createUser({ name, email, passwordHash = null, googleId = null, githubId = null, picture = null, isVerified = false, role = 'user' }) {
+  return findOne(
+    `INSERT INTO users (name, email, password, google_id, github_id, picture, is_verified, role)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${COLUMNS}`,
+    [name, email, passwordHash, googleId, githubId, picture, isVerified, role]
   );
-  return result.rows[0] || null;
 }
 
-export async function findUserByGithubId(githubId) {
-  const result = await db.query(
-    'SELECT id, name, email, google_id, github_id, provider, picture, role, is_verified, created_at, updated_at FROM users WHERE github_id = $1',
-    [githubId]
+export function connectProvider(userId, provider, { accountId, picture }) {
+  return findOne(
+    `UPDATE users SET ${PROVIDER_COLUMNS[provider]} = $2, picture = COALESCE(picture, $3), updated_at = NOW()
+     WHERE id = $1 RETURNING ${COLUMNS}`,
+    [userId, accountId, picture]
   );
-  return result.rows[0] || null;
 }
 
-export async function createGoogleUser(name, email, googleId, provider, picture, isVerified = true, role = 'viewer') {
-  const result = await db.query(
-    'INSERT INTO users (name, email, password, google_id, provider, picture, role, is_verified) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, name, email, role, provider, picture, google_id, github_id, is_verified, created_at, updated_at',
-    [name, email, null, googleId, provider, picture, role, isVerified]
-  );
-  return result.rows[0];
+export const updateName = (userId, name) =>
+  findOne(`UPDATE users SET name = $2, updated_at = NOW() WHERE id = $1 RETURNING ${COLUMNS}`, [userId, name]);
+
+export const markVerified = (userId) =>
+  findOne(`UPDATE users SET is_verified = true, updated_at = NOW() WHERE id = $1 RETURNING ${COLUMNS}`, [userId]);
+
+// Stores the same password in a stronger form.
+export async function renewPasswordHash(userId, passwordHash) {
+  await db.query('UPDATE users SET password = $2 WHERE id = $1', [userId, passwordHash]);
 }
 
-export async function createGithubUser(name, email, githubId, provider, picture, isVerified = true, role = 'viewer') {
-  const result = await db.query(
-    'INSERT INTO users (name, email, password, github_id, provider, picture, role, is_verified) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, name, email, role, provider, picture, google_id, github_id, is_verified, created_at, updated_at',
-    [name, email, null, githubId, provider, picture, role, isVerified]
+// A new password also ends every session that was started with the old one.
+export function changePassword(userId, passwordHash) {
+  return findOne(
+    `UPDATE users SET password = $2, session_version = session_version + 1, updated_at = NOW()
+     WHERE id = $1 RETURNING ${COLUMNS}`,
+    [userId, passwordHash]
   );
-  return result.rows[0];
 }
 
-export async function createCredentialUser(name, email, passwordHash, role = 'operator') {
-  const result = await db.query(
-    'INSERT INTO users (name, email, password, provider, role, is_verified) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, name, email, role, provider, picture, google_id, github_id, is_verified, created_at, updated_at',
-    [name, email, passwordHash, 'jwt', role, true]
-  );
-  return result.rows[0];
-}
+export const endAllSessions = (userId) =>
+  findOne(`UPDATE users SET session_version = session_version + 1 WHERE id = $1 RETURNING ${COLUMNS}`, [userId]);
 
-export async function createDemoUser(name, email) {
-  const result = await db.query(
-    "INSERT INTO users (name, email, provider, role, is_verified) VALUES ($1, $2, 'demo', 'demo', true) RETURNING id, name, email, role, provider, picture, google_id, github_id, is_verified, created_at, updated_at",
-    [name, email]
-  );
-  return result.rows[0];
-}
-
-export async function updateUserPassword(id, passwordHash) {
-  const result = await db.query(
-    'UPDATE users SET password = $1, provider = COALESCE(provider, $2), is_verified = true, updated_at = NOW() WHERE id = $3 RETURNING id, name, email, role, provider, picture, google_id, github_id, is_verified, created_at, updated_at',
-    [passwordHash, 'jwt', id]
-  );
-  return result.rows[0];
+// The database removes the user's servers, readings and links along with the user.
+export async function deleteUser(userId) {
+  await db.query('DELETE FROM users WHERE id = $1', [userId]);
 }

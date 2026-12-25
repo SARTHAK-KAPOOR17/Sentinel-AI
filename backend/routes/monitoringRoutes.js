@@ -66,8 +66,6 @@ dashboardRouter.param('id', (req, _res, next, id) => {
   return next();
 });
 
-dashboardRouter.get('/me', (req, res) => res.json({ success: true, user: req.user }));
-
 dashboardRouter.get('/dashboard', async (req, res) => res.json(await getDashboard(req.user.id)));
 
 dashboardRouter.get('/servers', async (req, res) => res.json((await getDashboard(req.user.id)).servers));

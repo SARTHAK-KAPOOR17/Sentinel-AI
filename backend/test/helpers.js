@@ -1,10 +1,17 @@
 // Starts the real app on a free port, with a temporary PostgreSQL in memory.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { createServer as createTcpServer } from 'node:net';
+import { createInterface } from 'node:readline';
 
 export const APP_URL = 'http://dashboard.test';
 export const PASSWORD = 'test-password-1';
 export const READING = { ageSeconds: 0, cpu: 20, ram: 50, disk: 40 };
+// The session cookie that an answer sets, or undefined.
+export function sessionOf({ headers }) {
+  const cookie = headers.getSetCookie().find((text) => text.startsWith('sentinel_session='));
+  return cookie?.split(';')[0];
+}
 export const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 export async function until(condition) {
@@ -52,6 +59,42 @@ export async function behavesLikeACache(store) {
   assert.equal((await store.increment('count', 60_000)).count, 1);
 }
 
+// Accepts emails like a real mail server, and keeps them for the test.
+export async function startMailServer() {
+  const mails = [];
+  const server = createTcpServer((socket) => {
+    let lines = null;
+    socket.write('220 test\r\n');
+    createInterface({ input: socket }).on('line', (line) => {
+      if (line === 'QUIT') return void socket.end('221 Bye\r\n');
+      if (line === 'DATA') {
+        lines = [];
+        return void socket.write('354 Go ahead\r\n');
+      }
+      if (lines && line !== '.') return void lines.push(line);
+      if (lines) {
+        const decoded = lines.join('\n').replace(/=\n/g, '').replace(/=([0-9A-F]{2})/g, (_code, hex) => String.fromCharCode(parseInt(hex, 16)));
+        mails.push(decoded);
+        lines = null;
+      }
+      return void socket.write('250 OK\r\n');
+    });
+  });
+  await new Promise((resolve) => server.listen(0, resolve));
+  return {
+    port: String(server.address().port),
+    // The next email to this address, and the secret of the link in it.
+    async next(to) {
+      const isFor = (mail) => mail.includes(`To: ${to}\n`);
+      await until(() => mails.some(isFor));
+      const [text] = mails.splice(mails.findIndex(isFor), 1);
+      return { text, secret: text.match(/#([\w-]{43})/)?.[1] };
+    },
+    countFor: (to) => mails.filter((mail) => mail.includes(`To: ${to}\n`)).length,
+    stop: () => server.close()
+  };
+}
+
 export async function startBackend(settings = {}) {
   // Set before the app is loaded, because it reads its settings only once.
   Object.assign(process.env, {
@@ -60,6 +103,10 @@ export async function startBackend(settings = {}) {
     DATABASE_URL: '',
     DB_HOST: '',
     REDIS_URL: '',
+    SMTP_HOST: '',
+    SMTP_USER: '',
+    SMTP_PASSWORD: '',
+    MAIL_FROM: '',
     PGLITE_DIR: 'memory://',
     FRONTEND_ORIGIN: APP_URL,
     GOOGLE_CLIENT_ID: '',
@@ -80,11 +127,11 @@ export async function startBackend(settings = {}) {
   await new Promise((resolve) => httpServer.listen(0, resolve));
   const url = `http://localhost:${httpServer.address().port}`;
 
-  async function call(method, path, { token, body, headers } = {}) {
+  async function call(method, path, { session, body, headers } = {}) {
     const response = await fetch(`${url}${path}`, {
       method,
       redirect: 'manual',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+      headers: { 'Content-Type': 'application/json', ...(session ? { Cookie: session } : {}), ...headers },
       body: typeof body === 'string' ? body : JSON.stringify(body)
     });
     const text = await response.text();
@@ -96,25 +143,32 @@ export async function startBackend(settings = {}) {
     url,
     call,
     async signUp(name) {
-      const { data } = await call('POST', '/auth/signup', { body: { name, email: `${name}@example.test`, password: PASSWORD } });
-      return data.token;
+      return sessionOf(await call('POST', '/auth/signup', { body: { name, email: `${name}@example.test`, password: PASSWORD } }));
     },
-    async addServer(token, name = 'web-1') {
-      const { status, data } = await call('POST', '/api/servers', { token, body: { name } });
+    async addServer(session, name = 'web-1') {
+      const { status, data } = await call('POST', '/api/servers', { session, body: { name } });
       if (status !== 201) throw new Error(`Adding a server failed with ${status}: ${data.message}`);
       return { id: data.server.id, apiKey: data.apiKey };
     },
     sendReadings: (apiKey, readings) =>
-      call('POST', '/ingest/telemetry', { token: apiKey, body: { host: { hostname: 'test-host', os: 'TestOS' }, readings } }),
+      call('POST', '/ingest/telemetry', {
+        headers: { Authorization: `Bearer ${apiKey}` },
+        body: { host: { hostname: 'test-host', os: 'TestOS' }, readings }
+      }),
     // Opens a dashboard like the browser does, and collects its live updates.
-    watch(token) {
-      const socket = new WebSocket(`${url.replace('http', 'ws')}/socket.io/?EIO=4&transport=websocket`);
+    watch(session) {
+      const address = `${url.replace('http', 'ws')}/socket.io/?EIO=4&transport=websocket`;
+      const socket = new WebSocket(address, { headers: { Cookie: session } });
       const updates = [];
+      let isClosed = false;
+      socket.addEventListener('close', () => {
+        isClosed = true;
+      });
       socket.addEventListener('message', ({ data }) => {
-        if (data.startsWith('0')) socket.send(`40${JSON.stringify({ token })}`);
+        if (data.startsWith('0')) socket.send('40');
         if (data.startsWith('42')) updates.push(JSON.parse(data.slice(2))[1]);
       });
-      return { updates, close: () => socket.close() };
+      return { updates, isClosed: () => isClosed, close: () => socket.close() };
     },
     async stop() {
       await stopLiveUpdates();

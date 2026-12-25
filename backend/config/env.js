@@ -34,6 +34,12 @@ const environment = z.object({
   GITHUB_CLIENT_SECRET: text,
   GITHUB_CALLBACK_URL: text,
 
+  SMTP_HOST: text,
+  SMTP_PORT: number(465, 1),
+  SMTP_USER: text,
+  SMTP_PASSWORD: text,
+  MAIL_FROM: text,
+
   DEMO_LOGIN: flag,
   API_REQUESTS_PER_MINUTE: number(300, 1),
   OFFLINE_AFTER_SECONDS: number(40, 1),
@@ -53,6 +59,13 @@ function secret(name, value, isProduction) {
 
 const signInWith = (clientID, clientSecret, callbackURL) =>
   clientID && clientSecret ? { clientID, clientSecret, callbackURL } : null;
+
+// Any mail server works. With a Gmail address, only the two last settings are needed.
+function mailServer({ SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM }) {
+  const from = MAIL_FROM || SMTP_USER;
+  if (!from || !(SMTP_HOST || SMTP_PASSWORD)) return null;
+  return { host: SMTP_HOST || 'smtp.gmail.com', port: SMTP_PORT, user: SMTP_USER, password: SMTP_PASSWORD, from };
+}
 
 export function readConfig(source) {
   const parsed = environment.safeParse(source);
@@ -85,6 +98,7 @@ export function readConfig(source) {
     jwtSecret: secret('JWT_SECRET', env.JWT_SECRET, isProduction),
     google: signInWith(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_CALLBACK_URL || 'http://localhost:5001/auth/google/callback'),
     github: signInWith(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET, env.GITHUB_CALLBACK_URL || 'http://localhost:5001/auth/github/callback'),
+    mail: mailServer(env),
     demoLogin: env.DEMO_LOGIN,
     apiRequestsPerMinute: env.API_REQUESTS_PER_MINUTE,
     offlineAfterSeconds: env.OFFLINE_AFTER_SECONDS,

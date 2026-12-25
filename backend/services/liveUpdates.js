@@ -1,12 +1,13 @@
 import { Server } from 'socket.io';
 import { isSameSite } from '../middleware/sameSite.js';
-import { verifySocketToken } from '../middleware/auth.js';
 import { publish, subscribe } from './cache.js';
 import { logger } from './logger.js';
 import { liveConnections } from './metrics.js';
 import { getDashboard } from './monitoringService.js';
+import { findSessionUser } from './sessionService.js';
 
 const CHANGES = 'dashboard-changes';
+const SIGN_OUTS = 'sign-outs';
 const roomFor = (userId) => `user:${userId}`;
 let io = null;
 
@@ -15,15 +16,20 @@ export async function startLiveUpdates(httpServer) {
     // Browsers let any website open a WebSocket, so other sites are refused here.
     allowRequest: (req, callback) => callback(null, isSameSite(req))
   });
-  io.use(verifySocketToken);
+  io.use(async (socket, next) => {
+    const user = await findSessionUser(socket.handshake).catch(() => null);
+    socket.data.userId = user?.id;
+    next(user ? undefined : new Error('Sign in to continue.'));
+  });
   io.on('connection', (socket) => {
-    const userId = Number(socket.user.sub);
+    const { userId } = socket.data;
     socket.join(roomFor(userId));
     liveConnections.inc();
     socket.on('disconnect', () => liveConnections.dec());
     sendDashboard(userId);
   });
   await subscribe(CHANGES, (userId) => sendDashboard(Number(userId)));
+  await subscribe(SIGN_OUTS, (userId) => closeDashboards(Number(userId)));
 }
 
 export async function stopLiveUpdates() {
@@ -36,6 +42,13 @@ export async function stopLiveUpdates() {
 export async function announceChange(userId) {
   if (!(await publish(CHANGES, String(userId)))) await sendDashboard(userId);
 }
+
+// After a password change, for example, no dashboard may stay open anywhere.
+export async function announceSignOut(userId) {
+  if (!(await publish(SIGN_OUTS, String(userId)))) closeDashboards(userId);
+}
+
+const closeDashboards = (userId) => io?.in(roomFor(userId)).disconnectSockets(true);
 
 // Sends a user's current state to that user's dashboards that are open here.
 async function sendDashboard(userId) {
@@ -50,6 +63,6 @@ async function sendDashboard(userId) {
 
 // A server going silent sends nothing, so offline status needs a regular check.
 export async function refreshOpenDashboards() {
-  const userIds = new Set([...(io?.sockets.sockets.values() ?? [])].map((socket) => Number(socket.user.sub)));
+  const userIds = new Set([...(io?.sockets.sockets.values() ?? [])].map((socket) => socket.data.userId));
   await Promise.all([...userIds].map(sendDashboard));
 }

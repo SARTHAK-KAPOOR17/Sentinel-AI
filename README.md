@@ -149,10 +149,14 @@ Agents authenticate with `Authorization: Bearer <server API key>`:
 
 `ageSeconds`, `cpu`, `ram` and `disk` are required. `temperature`, `network` (KB/s), `latency` (ms), `processes` and `uptimeHours` are optional.
 
-The dashboard signs in through `/auth/signup` or `/auth/login`, then uses the returned token:
+The dashboard signs in through `/auth/signup` or `/auth/login`. Both set a session cookie that scripts on the page cannot read:
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
+| `GET` | `/auth/me` | The signed-in user, or `null` |
+| `POST` | `/auth/forgot-password`, `/auth/reset-password`, `/auth/verify-email` | Links by email |
+| `PATCH`, `DELETE` | `/api/account` | Change your name, or delete your account |
+| `POST` | `/api/account/password`, `/api/account/sign-out-everywhere` | Both end all other sessions |
 | `GET` | `/api/dashboard` | Servers, alerts and summary |
 | `GET`, `POST` | `/api/servers` | List servers, or add one and receive its API key |
 | `GET`, `DELETE` | `/api/servers/:id` | Read or delete one server |
@@ -177,6 +181,8 @@ Without Docker, put these in `backend/.env`. Docker Compose sets them from the r
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | unset | Alternative to `DATABASE_URL` |
 | `DB_SSL` | `false` | Set to `true` if the database requires SSL |
 | `REDIS_URL` | unset | Redis server for the cache and the request limits. Without it, the backend uses its own memory, which is enough for a single one |
+| `SMTP_USER`, `SMTP_PASSWORD` | unset | A Gmail address and its [app password](https://myaccount.google.com/apppasswords). Without them, the site sends no emails and hides everything that needs one |
+| `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` | Gmail | For any other mail server |
 | `DEMO_LOGIN` | `false` | `true` lets visitors open a read-only demo account |
 | `API_REQUESTS_PER_MINUTE` | `300` | Limit per user. One address may send four times as many |
 | `OFFLINE_AFTER_SECONDS` | `40` | Silence before a server counts as offline |
@@ -194,4 +200,4 @@ Tables are created and updated on startup, step by step, from the files in `back
 
 In production, the backend refuses to start with a missing or short `JWT_SECRET`.
 
-An email address belongs to one sign-in method. Someone who signed up with a password cannot later use Google or GitHub with the same email, or the other way round. Sign-up does not send a verification email yet.
+Someone who signed up with a password can also use Google or GitHub with the same email address, once they have confirmed it through the link in the email. Without that proof, nobody can join an existing account.

@@ -2,11 +2,12 @@ import express from 'express';
 import helmet from 'helmet';
 import { query } from './config/db.js';
 import { config } from './config/env.js';
-import { authenticate } from './middleware/authMiddleware.js';
+import { authenticate } from './middleware/authenticate.js';
 import { handleError, notFound } from './middleware/errors.js';
 import { limitRequests } from './middleware/rateLimit.js';
 import { logRequests, measureRequests } from './middleware/requestLog.js';
 import { refuseOtherSites } from './middleware/sameSite.js';
+import { accountRouter } from './routes/accountRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import { dashboardRouter, ingestRouter } from './routes/monitoringRoutes.js';
 import { isCacheReady } from './services/cache.js';
@@ -39,7 +40,9 @@ export function createApp() {
   const limitPerUser = limitRequests({ name: 'user', max, by: (req) => String(req.user.id), skip: (req) => req.user.role === 'demo' });
   app.use(refuseOtherSites, limitRequests({ name: 'address', max: 4 * max }));
   app.use('/auth', authRoutes);
-  app.use('/api', authenticate, limitPerUser, readOnlyForDemo, dashboardRouter);
+  app.use('/api', authenticate, limitPerUser, readOnlyForDemo);
+  app.use('/api/account', accountRouter);
+  app.use('/api', dashboardRouter);
 
   app.use(notFound, handleError);
   return app;

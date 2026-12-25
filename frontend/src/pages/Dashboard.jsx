@@ -18,7 +18,6 @@ import IncidentReportGenerator from '../components/IncidentReportGenerator.jsx';
 import LiveThinkingConsole from '../components/LiveThinkingConsole.jsx';
 import ThreatRadarPanel from '../components/ThreatRadarPanel.jsx';
 import { useAuth } from '../hooks/useAuth';
-import { getStoredToken } from '../services/authService.js';
 import { API_ORIGIN } from '../services/apiOrigin.js';
 import { fetchDashboard, removeServer, replaceServerKey, scoreScenario } from '../services/serverService.js';
 import { formatMetric, formatTime, statusClass } from '../utils/format.js';
@@ -148,16 +147,12 @@ export default function Dashboard() {
       setLoading(false);
     });
 
-    const socket = io(API_ORIGIN, {
-      auth: { token: getStoredToken() },
-      withCredentials: true,
-      transports: ['websocket', 'polling']
-    });
+    const socket = io(API_ORIGIN, { transports: ['websocket', 'polling'] });
     socket.on('connect', () => setConnected(true));
     socket.on('disconnect', () => setConnected(false));
     socket.on('connect_error', (err) => {
       setConnected(false);
-      if (err.message?.toLowerCase().includes('unauthorized')) {
+      if (err.message?.startsWith('Sign in')) {
         setError('Your session expired. Sign out and sign in again.');
       }
     });

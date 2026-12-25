@@ -1,36 +1,49 @@
 import assert from 'node:assert/strict';
+import { pbkdf2Sync } from 'node:crypto';
 import { after, test } from 'node:test';
-import { PASSWORD, startBackend } from './helpers.js';
+import { APP_URL, pause, PASSWORD, READING, sessionOf, startBackend, startMailServer, until } from './helpers.js';
 
-const backend = await startBackend({ GITHUB_CLIENT_ID: 'test-id', GITHUB_CLIENT_SECRET: 'test-secret' });
-const { authenticateCredentialUser, findOrCreateGithubUser, findOrCreateGoogleUser, registerCredentialUser } =
-  await import('../services/authService.js');
-const { findUserByEmail } = await import('../models/userModel.js');
+const mailServer = await startMailServer();
+const backend = await startBackend({
+  GITHUB_CLIENT_ID: 'test-id',
+  GITHUB_CLIENT_SECRET: 'test-secret',
+  SMTP_HOST: 'localhost',
+  SMTP_PORT: mailServer.port,
+  MAIL_FROM: 'alerts@sentinel.test'
+});
+const { call, signUp } = backend;
+const { default: passport } = await import('passport');
+const { query } = await import('../config/db.js');
 const { addDemoServer, getDemoUser } = await import('../services/demoService.js');
 const { findServerByApiKey } = await import('../services/monitoringService.js');
-const { default: passport } = await import('passport');
 
-const ATTACKER_PASSWORD = 'attacker-password-1';
-const signUp = (email, password = PASSWORD) => registerCredentialUser({ name: 'Owner', email, password });
-const signIn = (email, password = PASSWORD) => authenticateCredentialUser({ email, password });
-const google = (email, googleId) => findOrCreateGoogleUser({ googleId, name: 'G', email, picture: null, isVerified: true });
-const github = (email, githubId) => findOrCreateGithubUser({ githubId, name: 'H', email, picture: null, isVerified: true });
-
-after(() => backend.stop());
-
-test('a wrong password is refused and changes nothing', async () => {
-  await signUp('wrong@example.test');
-  const attempt = await signIn('wrong@example.test', ATTACKER_PASSWORD);
-  assert.equal(attempt.success, false);
-  assert.equal(attempt.status, 401);
-  assert.equal((await signIn('wrong@example.test')).success, true);
-  assert.equal((await signIn('wrong@example.test', ATTACKER_PASSWORD)).success, false);
+after(async () => {
+  await backend.stop();
+  mailServer.stop();
 });
+
+const signIn = (email, password = PASSWORD) => call('POST', '/auth/login', { body: { email, password } });
+const whoIs = async (session) => (await call('GET', '/auth/me', { session })).data.user;
+
+// Stands in for github.com. Everything after its reply is the real code.
+let profile;
+const strategy = passport._strategy('github');
+strategy._oauth2.getOAuthAccessToken = (_code, _params, done) => done(null, 'token', null, {});
+strategy.userProfile = (_token, done) => done(null, profile);
+
+async function signInWithGithub(id, email, { verified = true, keepCookie = true } = {}) {
+  profile = { id, username: id, emails: [{ value: 'other@example.test', verified: true }, { value: email, primary: true, verified }] };
+  const start = await call('GET', '/auth/github');
+  const state = new URL(start.headers.get('location')).searchParams.get('state');
+  const [cookie] = start.headers.getSetCookie()[0].split(';');
+  const answer = await call('GET', `/auth/github/callback?code=x&state=${state}`, { headers: keepCookie ? { Cookie: cookie } : {} });
+  return { location: answer.headers.get('location'), session: sessionOf(answer) };
+}
 
 test('what a visitor types in is checked and cleaned', async () => {
   const signUpWith = async (changes) => {
     const body = { name: 'New User', email: 'new-user@example.test', password: PASSWORD, ...changes };
-    const { status, data } = await backend.call('POST', '/auth/signup', { body });
+    const { status, data } = await call('POST', '/auth/signup', { body });
     return status === 201 ? data.user : data.message;
   };
   assert.match(await signUpWith({ name: ' x ' }), /at least 2 characters/);
@@ -45,35 +58,188 @@ test('what a visitor types in is checked and cleaned', async () => {
 
   const user = await signUpWith({ name: '  New User ', email: ' New-User@Example.test ' });
   assert.deepEqual([user.name, user.email], ['New User', 'new-user@example.test']);
+  assert.match(await signUpWith({ email: 'NEW-USER@example.test' }), /already exists/);
 });
 
-test('a password cannot be added to a Google or GitHub account', async () => {
-  await google('google@example.test', 'g-1');
-  await github('github@example.test', 'h-1');
-  for (const email of ['google@example.test', 'github@example.test']) {
-    assert.equal((await signUp(email, ATTACKER_PASSWORD)).status, 409);
-    assert.equal((await signIn(email, ATTACKER_PASSWORD)).status, 401);
-    assert.equal((await findUserByEmail(email)).password, null);
+test('a session is a cookie that scripts cannot read, and nothing else reveals it', async () => {
+  const answer = await call('POST', '/auth/signup', { body: { name: 'Cookie', email: 'cookie@example.test', password: PASSWORD } });
+  const [cookie] = answer.headers.getSetCookie();
+  assert.match(cookie, /; Path=\/; .*HttpOnly; SameSite=Lax/);
+  assert.deepEqual(Object.keys(answer.data), ['success', 'user']);
+  assert.doesNotMatch(JSON.stringify(answer.data), /password"?:"|scrypt|session/);
+
+  const session = sessionOf(answer);
+  assert.equal((await whoIs(session)).email, 'cookie@example.test');
+  assert.equal(await whoIs(`${session}x`), null);
+  assert.equal(await whoIs(''), null);
+  assert.equal((await call('GET', '/api/dashboard')).status, 401);
+  assert.equal(sessionOf(await call('POST', '/auth/logout', { session })), 'sentinel_session=');
+});
+
+test('a wrong password is refused, and says no more than an unknown address', async () => {
+  await signUp('wrong');
+  const [wrong, unknown] = [await signIn('wrong@example.test', 'attacker-password'), await signIn('nobody@example.test')];
+  assert.deepEqual([wrong.status, unknown.status], [401, 401]);
+  assert.equal(wrong.data.message, unknown.data.message);
+  assert.equal(sessionOf(wrong), undefined);
+  assert.equal((await signIn('wrong@example.test')).status, 200);
+});
+
+test('guessing a password is slowed down, but only for that account', async () => {
+  await signUp('guessed');
+  await signUp('calm');
+  // Spelling the address differently does not give more guesses.
+  for (let guess = 0; guess < 10; guess += 1) {
+    assert.equal((await signIn(guess % 2 ? 'Guessed@example.test' : 'guessed@example.test', `wrong-password-${guess}`)).status, 401);
   }
+  const refused = await signIn('guessed@example.test');
+  assert.equal(refused.status, 429);
+  assert.match(refused.data.message, /Wait 15 minutes/);
+  assert.ok(Number(refused.headers.get('retry-after')) > 60);
+  assert.equal((await signIn('calm@example.test')).status, 200);
 });
 
-test('Google or GitHub sign-in does not attach to an existing account by email', async () => {
-  await signUp('first@example.test');
-  assert.equal(await google('first@example.test', 'g-2'), null);
-  assert.equal(await github('first@example.test', 'h-2'), null);
-  const user = await findUserByEmail('first@example.test');
-  assert.equal(user.google_id, null);
-  assert.equal(user.github_id, null);
-  assert.equal((await signIn('first@example.test')).success, true);
-
-  await google('crossed@example.test', 'g-3');
-  assert.equal(await github('crossed@example.test', 'h-3'), null);
+test('a password from the old method still works, and is stored in the new one', async () => {
+  await signUp('veteran');
+  const salt = 'ab'.repeat(16);
+  const old = `pbkdf2_sha256$120000$${salt}$${pbkdf2Sync(PASSWORD, salt, 120_000, 32, 'sha256').toString('hex')}`;
+  const stored = async () => (await query("SELECT password FROM users WHERE email = 'veteran@example.test'")).rows[0].password;
+  await query("UPDATE users SET password = $1 WHERE email = 'veteran@example.test'", [old]);
+  assert.equal((await signIn('veteran@example.test', 'not-the-password')).status, 401);
+  assert.equal(await stored(), old);
+  assert.equal((await signIn('veteran@example.test')).status, 200);
+  assert.match(await stored(), /^scrypt\$16384\$8\$5\$/);
+  assert.equal((await signIn('veteran@example.test')).status, 200);
 });
 
-test('returning Google and GitHub users reach their own account', async () => {
-  const [googleUser, githubUser] = [await google('back-g@example.test', 'g-4'), await github('back-h@example.test', 'h-4')];
-  assert.equal((await google('back-g@example.test', 'g-4')).id, googleUser.id);
-  assert.equal((await github('renamed@example.test', 'h-4')).id, githubUser.id);
+test('a new password ends all other sessions, and their open dashboards', async () => {
+  const session = await signUp('mover');
+  const elsewhere = sessionOf(await signIn('mover@example.test'));
+  const dashboard = backend.watch(elsewhere);
+  await until(() => dashboard.updates.length);
+
+  const change = (body) => call('POST', '/api/account/password', { session, body });
+  assert.equal((await change({ currentPassword: 'not-the-password', newPassword: 'new-password-1' })).status, 403);
+  assert.equal((await change({ currentPassword: PASSWORD, newPassword: 'short' })).status, 400);
+  const changed = await change({ currentPassword: PASSWORD, newPassword: 'new-password-1' });
+  assert.equal(changed.status, 200);
+
+  assert.equal(await whoIs(elsewhere), null);
+  assert.equal(await whoIs(session), null);
+  assert.equal((await whoIs(sessionOf(changed))).name, 'mover');
+  await until(dashboard.isClosed);
+  assert.equal((await signIn('mover@example.test')).status, 401);
+  assert.equal((await signIn('mover@example.test', 'new-password-1')).status, 200);
+});
+
+test('signing out everywhere keeps only the current session', async () => {
+  const session = await signUp('traveller');
+  const elsewhere = sessionOf(await signIn('traveller@example.test'));
+  const renewed = sessionOf(await call('POST', '/api/account/sign-out-everywhere', { session }));
+  assert.equal(await whoIs(elsewhere), null);
+  assert.equal((await whoIs(renewed)).name, 'traveller');
+});
+
+test('a forgotten password is replaced through a link that works once', async () => {
+  const session = await signUp('forgetful');
+  await mailServer.next('forgetful@example.test');
+  const ask = (email) => call('POST', '/auth/forgot-password', { body: { email } });
+  assert.equal((await ask('nobody@example.test')).status, 202);
+  assert.equal((await ask('forgetful@example.test')).status, 202);
+  const { text, secret } = await mailServer.next('forgetful@example.test');
+  assert.ok(text.includes(`${APP_URL}/reset-password#${secret}`));
+  const { rows } = await query('SELECT token_hash FROM email_links');
+  assert.ok(rows.every(({ token_hash: hash }) => hash !== secret));
+
+  const reset = (password) => call('POST', '/auth/reset-password', { body: { secret, password } });
+  assert.equal((await reset('short')).status, 400);
+  const done = await reset('brand-new-password');
+  assert.equal(done.status, 200);
+  assert.equal(done.data.user.isVerified, true);
+  assert.equal((await whoIs(sessionOf(done))).name, 'forgetful');
+  assert.equal(await whoIs(session), null);
+  assert.match((await reset('another-password')).data.message, /expired or was already used/);
+  assert.equal((await signIn('forgetful@example.test', 'brand-new-password')).status, 200);
+
+  // The first request counts too, so the fourth one is refused.
+  assert.equal((await ask('forgetful@example.test')).status, 202);
+  assert.equal((await ask('forgetful@example.test')).status, 202);
+  assert.equal((await ask('forgetful@example.test')).status, 429);
+  await pause(50);
+  assert.equal(mailServer.countFor('nobody@example.test'), 0);
+});
+
+test('an email address is confirmed through a link, which expires', async () => {
+  const session = await signUp('unproven');
+  const { secret } = await mailServer.next('unproven@example.test');
+  assert.equal((await whoIs(session)).isVerified, false);
+  const open = (link) => call('POST', '/auth/verify-email', { body: { secret: link } });
+
+  await query("UPDATE email_links SET expires_at = NOW() - interval '1 second'");
+  assert.equal((await open(secret)).status, 400);
+  assert.equal((await call('POST', '/api/account/verification', { session })).status, 202);
+  const { secret: fresh } = await mailServer.next('unproven@example.test');
+  // A link for one purpose does not work for another.
+  assert.equal((await call('POST', '/auth/reset-password', { body: { secret: fresh, password: 'stolen-password' } })).status, 400);
+  assert.equal((await open(fresh)).status, 200);
+  assert.equal((await whoIs(session)).isVerified, true);
+});
+
+test('GitHub sign-in creates an account and finds it again', async () => {
+  const first = await signInWithGithub('h-1', 'octo@example.test');
+  assert.equal(first.location, `${APP_URL}/dashboard`);
+  const user = await whoIs(first.session);
+  assert.deepEqual([user.email, user.isVerified], ['octo@example.test', true]);
+  assert.deepEqual(user.signsInWith, { password: false, google: false, github: true });
+  assert.equal((await whoIs((await signInWithGithub('h-1', 'renamed@example.test')).session)).id, user.id);
+
+  const unconfirmed = await signInWithGithub('h-2', 'unconfirmed@example.test', { verified: false });
+  assert.deepEqual(unconfirmed, { location: `${APP_URL}/?error=email_not_verified`, session: undefined });
+  // A link from somebody else, opened in a browser that did not start this sign-in.
+  const foreign = await signInWithGithub('h-3', 'victim@example.test', { keepCookie: false });
+  assert.deepEqual(foreign, { location: `${APP_URL}/?error=github_auth`, session: undefined });
+});
+
+test('GitHub sign-in joins an account only if both have proven to own the address', async () => {
+  const session = await signUp('joined');
+  const { secret } = await mailServer.next('joined@example.test');
+  const refused = await signInWithGithub('h-4', 'joined@example.test');
+  assert.deepEqual(refused, { location: `${APP_URL}/?error=email_in_use`, session: undefined });
+
+  await call('POST', '/auth/verify-email', { body: { secret } });
+  const joined = await whoIs((await signInWithGithub('h-4', 'joined@example.test')).session);
+  assert.equal(joined.id, (await whoIs(session)).id);
+  assert.deepEqual(joined.signsInWith, { password: true, google: false, github: true });
+});
+
+test('a password cannot be added to a GitHub account by signing up', async () => {
+  await signInWithGithub('h-5', 'hub@example.test');
+  assert.equal((await call('POST', '/auth/signup', { body: { name: 'Taker', email: 'hub@example.test', password: PASSWORD } })).status, 409);
+  assert.equal((await signIn('hub@example.test')).status, 401);
+});
+
+test('an account can be renamed and deleted, with everything in it', async () => {
+  const session = await signUp('leaver');
+  const renamed = await call('PATCH', '/api/account', { session, body: { name: ' Ada Lovelace ' } });
+  assert.equal(renamed.data.user.name, 'Ada Lovelace');
+  assert.equal((await whoIs(session)).name, 'Ada Lovelace');
+
+  const { id, apiKey } = await backend.addServer(session);
+  assert.equal((await backend.sendReadings(apiKey, [READING])).status, 202);
+  const remove = (confirmation) => call('DELETE', '/api/account', { session, body: { confirmation } });
+  assert.equal((await remove('leaver@example.test')).status, 403);
+  assert.equal((await remove(PASSWORD)).status, 200);
+
+  assert.equal(await whoIs(session), null);
+  assert.equal((await backend.sendReadings(apiKey, [READING])).status, 401);
+  assert.equal((await signIn('leaver@example.test')).status, 401);
+  assert.equal((await query('SELECT 1 FROM telemetry WHERE server_id = $1', [id])).rows.length, 0);
+
+  // Without a password, the email address is repeated instead.
+  const { session: hubSession } = await signInWithGithub('h-6', 'brief@example.test');
+  const removeHub = (confirmation) => call('DELETE', '/api/account', { session: hubSession, body: { confirmation } });
+  assert.equal((await removeHub('something else')).status, 403);
+  assert.equal((await removeHub('Brief@example.test')).status, 200);
 });
 
 test('adding a demo server again replaces its key', async () => {
@@ -82,58 +248,9 @@ test('adding a demo server again replaces its key', async () => {
   assert.equal((await findServerByApiKey(second)).user_id, (await getDemoUser()).id);
 });
 
-test('the demo is off unless it is switched on', async () => {
-  const { status, data } = await backend.call('POST', '/auth/demo');
-  assert.equal(status, 404);
-  assert.equal(data.token, undefined);
-});
-
-test('the sign-in page is told only about sign-in methods that are set up', async () => {
-  const { data } = await backend.call('GET', '/auth/options');
-  assert.deepEqual(data, { success: true, demo: false, google: false, github: true });
-});
-
-test('the GitHub callback signs in new users and refuses an email already in use', async () => {
-  await signUp('taken@example.test');
-  let profile;
-  // Stands in for github.com; everything after its reply is the real code.
-  const strategy = passport._strategy('github');
-  strategy._oauth2.getOAuthAccessToken = (_code, _params, done) => done(null, 'token', null, {});
-  strategy.userProfile = (_token, done) => done(null, profile);
-
-  const callback = async (id, email, { keepCookie = true } = {}) => {
-    profile = { id, username: id, emails: [{ value: email }] };
-    const start = await backend.call('GET', '/auth/github');
-    const state = new URL(start.headers.get('location')).searchParams.get('state');
-    const [cookie] = start.headers.getSetCookie()[0].split(';');
-    const { headers } = await backend.call('GET', `/auth/github/callback?code=x&state=${state}`, { headers: keepCookie ? { Cookie: cookie } : {} });
-    return { location: headers.get('location'), cookies: headers.getSetCookie().join() };
-  };
-
-  const refused = await callback('h-10', 'taken@example.test');
-  assert.equal(refused.location, 'http://dashboard.test/?error=email_in_use');
-  assert.doesNotMatch(refused.cookies, /sentinel_auth_token/);
-  const accepted = await callback('h-11', 'new@example.test');
-  assert.match(accepted.location, /^http:\/\/dashboard\.test\/dashboard\?login=github&token=/);
-
-  // A link from somebody else, opened in a browser that did not start this sign-in.
-  const foreign = await callback('h-12', 'victim@example.test', { keepCookie: false });
-  assert.equal(foreign.location, 'http://dashboard.test/?error=github_auth');
-  assert.doesNotMatch(foreign.cookies, /sentinel_auth_token/);
-});
-
-test('guessing a password is slowed down, but only for that account', async () => {
-  const attempt = (email, password) => backend.call('POST', '/auth/login', { body: { email, password } });
-  await signUp('guessed@example.test');
-  await signUp('calm@example.test');
-  // Spelling the address differently does not give more guesses.
-  for (let guess = 0; guess < 10; guess += 1) {
-    const email = guess % 2 ? 'Guessed@example.test' : 'guessed@example.test';
-    assert.equal((await attempt(email, `wrong-password-${guess}`)).status, 401);
-  }
-  const refused = await attempt('guessed@example.test', PASSWORD);
-  assert.equal(refused.status, 429);
-  assert.match(refused.data.message, /Wait 15 minutes/);
-  assert.ok(Number(refused.headers.get('retry-after')) > 60);
-  for (let visit = 0; visit < 12; visit += 1) assert.equal((await attempt('calm@example.test', PASSWORD)).status, 200);
+test('the sign-in page is told only about what is set up', async () => {
+  assert.deepEqual((await call('GET', '/auth/options')).data, { success: true, demo: false, google: false, github: true, email: true });
+  const demo = await call('POST', '/auth/demo');
+  assert.deepEqual([demo.status, sessionOf(demo)], [404, undefined]);
+  assert.equal((await call('GET', '/auth/google')).headers.get('location'), `${APP_URL}/?error=google_not_configured`);
 });

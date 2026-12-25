@@ -1,11 +1,10 @@
 // Runs inside the test copy's backend container, started by run.mjs.
-// Creates made-up users, servers and readings, then prints the users' tokens and keys.
-import { randomBytes } from 'crypto';
+// Creates made-up users, servers and readings, then prints the users' sessions and keys.
 import { closeDatabase, initializeDatabase, query, transaction } from './config/db.js';
 import { createServer } from './models/serverModel.js';
-import { registerCredentialUser } from './services/authService.js';
-import { createAuthToken } from './services/jwtService.js';
+import { createUser } from './models/userModel.js';
 import { createApiKey } from './services/monitoringService.js';
+import { createSessionCookie } from './services/sessionService.js';
 
 const [users, serversPerUser, readingsPerServer] = process.argv.slice(2).map(Number);
 
@@ -13,12 +12,8 @@ await initializeDatabase();
 
 const people = [];
 for (let number = 1; number <= users; number += 1) {
-  const { user } = await registerCredentialUser({
-    name: `User ${number}`,
-    email: `user-${number}@example.test`,
-    password: randomBytes(16).toString('hex')
-  });
-  const person = { token: createAuthToken(user), servers: [] };
+  const user = await createUser({ name: `User ${number}`, email: `user-${number}@example.test` });
+  const person = { cookie: createSessionCookie(user), servers: [] };
   for (let index = 1; index <= serversPerUser; index += 1) {
     const name = `user-${number}-server-${index}`;
     const { key, keyHash } = createApiKey();

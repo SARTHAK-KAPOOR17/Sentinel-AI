@@ -54,24 +54,22 @@ jobs:
           json=(-H 'Content-Type: application/json' -H "Origin: $APP")
           curl -fsS "${json[@]}" "$APP/auth/signup" \
             -d '{"name":"CI","email":"ci@example.test","password":"ci-password-1"}' > /dev/null
-          token=$(curl -fsS "${json[@]}" "$APP/auth/login" \
-            -d '{"email":"ci@example.test","password":"ci-password-1"}' | jq -er .token)
-          key=$(curl -fsS "${json[@]}" -H "Authorization: Bearer $token" "$APP/api/servers" \
+          curl -fsS --cookie-jar session "${json[@]}" "$APP/auth/login" \
+            -d '{"email":"ci@example.test","password":"ci-password-1"}' > /dev/null
+          key=$(curl -fsS --cookie session "${json[@]}" "$APP/api/servers" \
             -d '{"name":"runner","role":"Application","environment":"staging"}' | jq -er .apiKey)
           python3 -m venv /tmp/agent
           /tmp/agent/bin/pip install --quiet -r agent/requirements.txt
           SENTINEL_URL=$APP SENTINEL_API_KEY=$key SENTINEL_INTERVAL=2 \
             timeout 9 /tmp/agent/bin/python agent/sentinel_agent.py || test $? = 124
-          curl -fsS -H "Authorization: Bearer $token" "$APP/api/dashboard" > dashboard.json
+          curl -fsS --cookie session "$APP/api/dashboard" > dashboard.json
           jq -e '.servers | length == 1 and .[0].hostname != null and .[0].ram > 0' dashboard.json
 
       - name: Keep working without the cache
         run: |
           curl -fsS "$APP/health/ready" | jq -e '.cache == "ok"'
           docker compose stop cache
-          token=$(curl -fsS -H 'Content-Type: application/json' "$APP/auth/login" \
-            -d '{"email":"ci@example.test","password":"ci-password-1"}' | jq -er .token)
-          curl -fsS -H "Authorization: Bearer $token" "$APP/api/dashboard" | jq -e '.servers[0].ram > 0'
+          curl -fsS --cookie session "$APP/api/dashboard" | jq -e '.servers[0].ram > 0'
           curl -fsS "$APP/health/ready" | jq -e '.cache == "unavailable"'
           docker compose start cache
           timeout 30 bash -c 'until curl -fsS "$APP/health/ready" | jq -e ".cache == \"ok\"" > /dev/null; do sleep 1; done'
@@ -80,9 +78,9 @@ jobs:
         run: |
           docker compose down
           docker compose up --detach --wait --wait-timeout 120
-          token=$(curl -fsS -H 'Content-Type: application/json' "$APP/auth/login" \
-            -d '{"email":"ci@example.test","password":"ci-password-1"}' | jq -er .token)
-          curl -fsS -H "Authorization: Bearer $token" "$APP/api/dashboard" \
+          curl -fsS -H 'Content-Type: application/json' "$APP/auth/login" \
+            -d '{"email":"ci@example.test","password":"ci-password-1"}' > /dev/null
+          curl -fsS --cookie session "$APP/api/dashboard" \
             | jq -e '.servers[0].name == "runner" and .servers[0].ram > 0'
 
       - name: Show logs
@@ -116,14 +114,14 @@ jobs:
       - name: Show this machine in the read-only demo
         run: &check-demo |
           app=https://localhost
-          token=$(curl -fsSk -X POST "$app/auth/demo" | jq -er .token)
+          curl -fsSk --cookie-jar session -X POST "$app/auth/demo" > /dev/null
           for _ in {1..15}; do
-            curl -fsSk -H "Authorization: Bearer $token" "$app/api/dashboard" > dashboard.json
+            curl -fsSk --cookie session "$app/api/dashboard" > dashboard.json
             jq -e '.servers[0].status == "Healthy"' dashboard.json > /dev/null && break
             sleep 2
           done
           jq -e '.servers | length == 1 and .[0].name == "Cloud server" and .[0].ram > 0' dashboard.json
-          test "$(curl -sk -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $token" "$app/api/servers")" = 403
+          test "$(curl -sk -o /dev/null -w '%{http_code}' -X POST --cookie session "$app/api/servers")" = 403
           systemctl is-active sentinel-agent
 
       - name: Keep secrets private and other ports closed
