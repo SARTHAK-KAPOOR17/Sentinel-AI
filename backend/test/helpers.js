@@ -18,6 +18,7 @@ export async function startBackend(settings = {}) {
     GOOGLE_CLIENT_ID: '',
     GITHUB_CLIENT_ID: '',
     DEMO_LOGIN: 'false',
+    API_REQUESTS_PER_MINUTE: '',
     ...settings
   });
   const { createApp } = await import('../app.js');

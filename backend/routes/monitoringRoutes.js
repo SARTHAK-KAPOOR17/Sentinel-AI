@@ -1,34 +1,38 @@
 import express from 'express';
 import { AppError } from '../middleware/errors.js';
-import { createServer, deleteServer, findServerByKeyHash, replaceApiKey, saveReadings } from '../models/serverModel.js';
+import { limitRequests, SECOND } from '../middleware/rateLimit.js';
+import { createServer, deleteServer, replaceApiKey, saveReadings } from '../models/serverModel.js';
 import { parse, scenarioInput, serverId, serverInput, telemetryInput } from '../schemas.js';
 import { sendDashboard } from '../services/liveUpdates.js';
 import { readingsReceived } from '../services/metrics.js';
-import { createApiKey, getDashboard, hashApiKey } from '../services/monitoringService.js';
+import { createApiKey, findServerByApiKey, getDashboard } from '../services/monitoringService.js';
 import { assessRisk } from '../services/riskService.js';
 
-const MIN_INGEST_INTERVAL_MS = 1000;
 const serverNotFound = () => new AppError(404, 'This server does not exist.');
 
 // Called by agents, authenticated with a server's API key.
 export const ingestRouter = express.Router();
-const lastIngestAt = new Map();
 
-ingestRouter.post('/telemetry', async (req, res) => {
-  const [scheme, apiKey] = (req.headers.authorization || '').split(' ');
-  const server = scheme === 'Bearer' && apiKey ? await findServerByKeyHash(hashApiKey(apiKey)) : null;
-  if (!server) throw new AppError(401, 'Invalid API key');
+async function findSender(req, _res, next) {
+  const [scheme, key] = (req.headers.authorization || '').split(' ');
+  req.server = scheme === 'Bearer' && key ? await findServerByApiKey(key) : null;
+  next();
+}
+// Only wrong keys count here, so any number of servers can share one address.
+const limitWrongKeys = limitRequests({ max: 30, skip: (req) => Boolean(req.server) });
+const refuseWrongKeys = (req, _res, next) => next(req.server ? undefined : new AppError(401, 'Invalid API key'));
+const limitPerServer = limitRequests({
+  max: 1,
+  period: SECOND,
+  by: (req) => req.server.id,
+  message: 'Send at most one request per second'
+});
 
-  const now = Date.now();
-  if (now - (lastIngestAt.get(server.id) || 0) < MIN_INGEST_INTERVAL_MS) {
-    throw new AppError(429, 'Send at most one request per second');
-  }
-  lastIngestAt.set(server.id, now);
-
+ingestRouter.post('/telemetry', findSender, limitWrongKeys, refuseWrongKeys, limitPerServer, async (req, res) => {
   const { host, readings } = parse(telemetryInput, req.body, { showField: true });
-  await saveReadings(server.id, host, readings);
+  await saveReadings(req.server.id, host, readings);
   readingsReceived.inc(readings.length);
-  sendDashboard(server.user_id);
+  sendDashboard(req.server.user_id);
   res.status(202).json({ success: true, accepted: readings.length });
 });
 
@@ -57,16 +61,16 @@ dashboardRouter.get('/servers/:id', async (req, res) => {
 
 dashboardRouter.post('/servers', async (req, res) => {
   const input = parse(serverInput, req.body);
-  const apiKey = createApiKey();
-  const { id, name } = await createServer({ ...input, userId: req.user.id, apiKeyHash: hashApiKey(apiKey) });
+  const { key: apiKey, keyHash } = createApiKey();
+  const { id, name } = await createServer({ ...input, userId: req.user.id, apiKeyHash: keyHash });
   sendDashboard(req.user.id);
   // The only time the key is ever returned.
   res.status(201).json({ success: true, server: { id, name }, apiKey });
 });
 
 dashboardRouter.post('/servers/:id/rotate-key', async (req, res) => {
-  const apiKey = createApiKey();
-  if (!(await replaceApiKey(req.user.id, req.params.id, hashApiKey(apiKey)))) throw serverNotFound();
+  const { key: apiKey, keyHash } = createApiKey();
+  if (!(await replaceApiKey(req.user.id, req.params.id, keyHash))) throw serverNotFound();
   res.json({ success: true, apiKey });
 });
 

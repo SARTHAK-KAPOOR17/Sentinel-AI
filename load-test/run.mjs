@@ -18,9 +18,10 @@ const environment = {
   ...process.env,
   POSTGRES_PASSWORD: secret(),
   JWT_SECRET: secret(),
-  SESSION_SECRET: secret(),
   APP_PORT: '127.0.0.1:0', // any free port
-  DEMO_LOGIN: 'false'
+  DEMO_LOGIN: 'false',
+  // These users never pause, so the normal limits would stop them.
+  API_REQUESTS_PER_MINUTE: '1000000'
 };
 
 function docker(args, input) {

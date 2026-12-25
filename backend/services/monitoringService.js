@@ -1,20 +1,22 @@
 import { createHash, randomBytes } from 'crypto';
 import { config } from '../config/env.js';
-import { listServersWithReadings } from '../models/serverModel.js';
+import { findServerByKeyHash, listServersWithReadings } from '../models/serverModel.js';
 import { assessRisk } from './riskService.js';
 
 const HISTORY_POINTS = 60;
 // CPU is averaged over this many readings so a momentary spike is not an alert.
 const CPU_SMOOTHING_POINTS = 6;
 
+// Only the hash of a key is stored. A key is 256 random bits, which nobody can
+// guess, so a fast hash is enough. Passwords are different: people choose them.
+const hash = (key) => createHash('sha256').update(key).digest('hex');
+
 export function createApiKey() {
-  return `sentinel_${randomBytes(32).toString('base64url')}`;
+  const key = `sentinel_${randomBytes(32).toString('base64url')}`;
+  return { key, keyHash: hash(key) };
 }
 
-// Keys are long and random, so a fast hash is enough; only the hash is stored.
-export function hashApiKey(apiKey) {
-  return createHash('sha256').update(apiKey).digest('hex');
-}
+export const findServerByApiKey = (key) => findServerByKeyHash(hash(key));
 
 function describeServer(row, now) {
   const { readings, last_seen_at: lastSeenAt, created_at: createdAt, ...details } = row;

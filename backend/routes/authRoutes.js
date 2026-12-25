@@ -1,95 +1,45 @@
 import express from 'express';
+import { ipKeyGenerator } from 'express-rate-limit';
 import passport from 'passport';
 import { config } from '../config/env.js';
 import { isGithubOAuthConfigured, isGoogleOAuthConfigured } from '../config/passport.js';
-import {
-  demoLogin,
-  developmentOAuthFallback,
-  finishOAuthLogin,
-  githubCallback,
-  googleCallback,
-  login,
-  logout,
-  options,
-  profile,
-  signup
-} from '../controllers/authController.js';
+import { demoLogin, finishOAuthLogin, login, logout, options, profile, signup } from '../controllers/authController.js';
 import { authenticate } from '../middleware/authMiddleware.js';
+import { HOUR, limitRequests, MINUTE } from '../middleware/rateLimit.js';
+import { logger } from '../services/logger.js';
 
 const router = express.Router();
-const frontendLoginUrl = `${config.frontendOrigin}/`;
 
-function oauthCallback(provider) {
-  return (req, res, next) => {
-    passport.authenticate(provider, { session: true }, async (error, user, info) => {
-      if (error) {
-        try {
-          return await developmentOAuthFallback(req, res, provider, error);
-        } catch (fallbackError) {
-          return next(fallbackError);
-        }
-      }
-
-      if (!user) {
-        return res.redirect(`${frontendLoginUrl}?error=${info?.code === 'email_in_use' ? 'email_in_use' : `${provider}_auth`}`);
-      }
-
-      return req.login(user, (loginError) => {
-        if (loginError) {
-          return next(loginError);
-        }
-
-        return finishOAuthLogin(req, res, provider);
-      });
-    })(req, res, next);
-  };
-}
+// Only failed attempts count, so signing in normally is never blocked.
+const guesses = { period: 15 * MINUTE, onlyFailures: true, message: 'Too many attempts. Wait 15 minutes and try again.' };
+const limitGuessesPerAccount = limitRequests({ ...guesses, max: 10, by: (req) => `${ipKeyGenerator(req.ip)} ${req.body?.email}` });
+const limitGuessesPerAddress = limitRequests({ ...guesses, max: 100 });
+const limitSignUps = limitRequests({ max: 30, period: HOUR, message: 'Too many new accounts from your network. Try again in an hour.' });
 
 router.get('/me', authenticate, profile);
-router.post('/signup', signup);
-router.post('/login', login);
+router.post('/signup', limitSignUps, signup);
+router.post('/login', limitGuessesPerAddress, limitGuessesPerAccount, login);
 router.post('/logout', logout);
 router.get('/options', options);
 router.post('/demo', demoLogin);
 
-router.get('/google', (req, res, next) => {
-  if (!isGoogleOAuthConfigured) {
-    return res.redirect(`${frontendLoginUrl}?error=google_not_configured`);
-  }
+function addProvider(provider, isConfigured, scope) {
+  const refuse = (res, code) => res.redirect(`${config.frontendOrigin}/?error=${code}`);
 
-  return passport.authenticate('google', { scope: ['profile', 'email'] })(req, res, next);
-});
+  router.use(`/${provider}`, (_req, res, next) => (isConfigured ? next() : refuse(res, `${provider}_not_configured`)));
 
-router.get('/github', (req, res, next) => {
-  if (!isGithubOAuthConfigured) {
-    return res.redirect(`${frontendLoginUrl}?error=github_not_configured`);
-  }
+  router.get(`/${provider}`, passport.authenticate(provider, { scope, session: false }));
 
-  return passport.authenticate('github', { scope: ['user:email'] })(req, res, next);
-});
+  router.get(`/${provider}/callback`, (req, res, next) => {
+    passport.authenticate(provider, { session: false }, (error, user, info) => {
+      if (error) logger.error({ err: error, provider }, 'Sign-in failed');
+      if (error || !user) return refuse(res, info?.code === 'email_in_use' ? 'email_in_use' : `${provider}_auth`);
+      return finishOAuthLogin(res, user, provider);
+    })(req, res, next);
+  });
+}
 
-router.get(
-  '/google/callback',
-  (req, res, next) => {
-    if (!isGoogleOAuthConfigured) {
-      return res.redirect(`${frontendLoginUrl}?error=google_not_configured`);
-    }
-
-    return oauthCallback('google')(req, res, next);
-  },
-  googleCallback
-);
-
-router.get(
-  '/github/callback',
-  (req, res, next) => {
-    if (!isGithubOAuthConfigured) {
-      return res.redirect(`${frontendLoginUrl}?error=github_not_configured`);
-    }
-
-    return oauthCallback('github')(req, res, next);
-  },
-  githubCallback
-);
+addProvider('google', isGoogleOAuthConfigured, ['profile', 'email']);
+addProvider('github', isGithubOAuthConfigured, ['user:email']);
 
 export default router;

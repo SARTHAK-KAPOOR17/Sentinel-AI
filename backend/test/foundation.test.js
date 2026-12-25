@@ -11,10 +11,10 @@ const { migrate } = await import('../config/migrate.js');
 after(() => backend.stop());
 
 test('production refuses to start with a missing or weak secret', () => {
-  const production = { NODE_ENV: 'production', DB_HOST: 'db', JWT_SECRET: 'a'.repeat(64), SESSION_SECRET: 'b'.repeat(64) };
+  const production = { NODE_ENV: 'production', DB_HOST: 'db', JWT_SECRET: 'a'.repeat(64) };
   assert.equal(readConfig(production).isProduction, true);
   assert.throws(() => readConfig({ ...production, JWT_SECRET: '' }), /JWT_SECRET must be a random value/);
-  assert.throws(() => readConfig({ ...production, SESSION_SECRET: 'short' }), /SESSION_SECRET must be a random value/);
+  assert.throws(() => readConfig({ ...production, JWT_SECRET: 'short' }), /JWT_SECRET must be a random value/);
   assert.throws(() => readConfig({ ...production, DB_HOST: '' }), /DATABASE_URL or DB_HOST/);
   assert.throws(() => readConfig({ ...production, PORT: 'abc' }), /PORT/);
 });
@@ -57,13 +57,13 @@ test('mistakes are explained, and unexpected errors reveal no details', async ()
   assert.equal((await call('GET', '/nowhere')).status, 404);
 
   const token = await signUp('unlucky');
-  await query('ALTER TABLE telemetry RENAME TO telemetry_away');
+  await query('ALTER TABLE servers RENAME TO servers_away');
   const failed = await call('GET', '/api/dashboard', { token });
-  await query('ALTER TABLE telemetry_away RENAME TO telemetry');
+  await query('ALTER TABLE servers_away RENAME TO servers');
   assert.equal(failed.status, 500);
   assert.equal(failed.data.message, 'Something went wrong on our side. Please try again.');
   assert.equal(failed.data.requestId, failed.headers.get('x-request-id'));
-  assert.doesNotMatch(JSON.stringify(failed.data), /telemetry/);
+  assert.doesNotMatch(JSON.stringify(failed.data), /relation|servers/);
 });
 
 test('other websites cannot act in a user\'s name', async () => {
