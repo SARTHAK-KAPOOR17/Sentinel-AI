@@ -8,7 +8,8 @@ const SIGN_IN_ERRORS = {
   github_not_configured: 'GitHub sign-in is not configured. Use email sign-in or create an account.',
   email_in_use: 'An account already exists for this email. Sign in the way you first signed up.',
   google_auth: 'Google sign-in could not finish. Use email sign-in, or check backend network access.',
-  github_auth: 'GitHub sign-in could not finish. Use email sign-in, or check backend network access.'
+  github_auth: 'GitHub sign-in could not finish. Use email sign-in, or check backend network access.',
+  email_not_verified: 'Your account there has no confirmed email address. Confirm it there first, or sign up with your email.'
 };
 
 // Google and GitHub sign-in report a problem through ?error= in the address.

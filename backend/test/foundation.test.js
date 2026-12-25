@@ -56,9 +56,9 @@ test('mistakes are explained, and unexpected errors reveal no details', async ()
   assert.equal(broken.data.message, 'The request is not valid JSON.');
   assert.equal((await call('GET', '/nowhere')).status, 404);
 
-  const token = await signUp('unlucky');
+  const session = await signUp('unlucky');
   await query('ALTER TABLE servers RENAME TO servers_away');
-  const failed = await call('GET', '/api/dashboard', { token });
+  const failed = await call('GET', '/api/dashboard', { session });
   await query('ALTER TABLE servers_away RENAME TO servers');
   assert.equal(failed.status, 500);
   assert.equal(failed.data.message, 'Something went wrong on our side. Please try again.');
@@ -67,8 +67,8 @@ test('mistakes are explained, and unexpected errors reveal no details', async ()
 });
 
 test('other websites cannot act in a user\'s name', async () => {
-  const token = await signUp('visitor');
-  const add = (origin) => call('POST', '/api/servers', { token, body: { name: 'web' }, headers: { Origin: origin } });
+  const session = await signUp('visitor');
+  const add = (origin) => call('POST', '/api/servers', { session, body: { name: 'web' }, headers: { Origin: origin } });
   assert.equal((await add('https://evil.example')).status, 403);
   assert.equal((await add('null')).status, 403);
   assert.equal((await add(APP_URL)).status, 201);

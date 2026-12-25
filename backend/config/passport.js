@@ -3,14 +3,11 @@ import passport from 'passport';
 import { Strategy as GitHubStrategy } from 'passport-github2';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { readCookie } from '../middleware/cookies.js';
-import { findOrCreateGithubUser, findOrCreateGoogleUser } from '../services/authService.js';
+import { signInWithProvider } from '../services/accountService.js';
 import { config } from './env.js';
 
-export const isGoogleOAuthConfigured = Boolean(config.google);
-export const isGithubOAuthConfigured = Boolean(config.github);
-
 const STATE_COOKIE = 'sentinel_sign_in_state';
-const stateCookieOptions = { httpOnly: true, secure: config.isProduction, sameSite: 'lax', path: '/auth' };
+const stateCookieOptions = { httpOnly: true, secure: config.frontendOrigin.startsWith('https://'), sameSite: 'lax', path: '/auth' };
 const TEN_MINUTES = 10 * 60 * 1000;
 
 // Makes sure that a sign-in ends in the browser that started it. Otherwise a link
@@ -28,12 +25,18 @@ const store = {
   }
 };
 
-// Finds or creates the account for a Google or GitHub profile.
-const signInWith = (findOrCreate, readProfile) => async (_accessToken, _refreshToken, profile, done) => {
+// Google and GitHub also know addresses that their user never confirmed. Such an
+// address proves nothing, so it is not accepted.
+const signInWith = (provider, findEmail) => async (_accessToken, _refreshToken, profile, done) => {
   try {
-    const details = readProfile(profile);
-    if (!details.email) return done(null, false);
-    const user = await findOrCreate({ ...details, picture: profile.photos?.[0]?.value || null });
+    const email = findEmail(profile.emails || [])?.value.toLowerCase();
+    if (!email) return done(null, false, { code: 'email_not_verified' });
+    const user = await signInWithProvider(provider, {
+      accountId: profile.id,
+      name: profile.displayName || profile.username || email.split('@')[0],
+      email,
+      picture: profile.photos?.[0]?.value || null
+    });
     return user ? done(null, user) : done(null, false, { code: 'email_in_use' });
   } catch (error) {
     return done(error);
@@ -41,17 +44,10 @@ const signInWith = (findOrCreate, readProfile) => async (_accessToken, _refreshT
 };
 
 if (config.google) {
-  const findOrCreate = signInWith(findOrCreateGoogleUser, ({ id, displayName, emails }) => {
-    const email = emails?.[0]?.value?.toLowerCase();
-    return { googleId: id, name: displayName || email?.split('@')[0], email, isVerified: emails?.[0]?.verified !== false };
-  });
-  passport.use(new GoogleStrategy({ ...config.google, store }, findOrCreate));
+  passport.use(new GoogleStrategy({ ...config.google, store }, signInWith('google', (emails) => emails.find(({ verified }) => verified))));
 }
 
 if (config.github) {
-  const findOrCreate = signInWith(findOrCreateGithubUser, ({ id, displayName, username, emails }) => {
-    const address = emails?.find(({ primary }) => primary)?.value || emails?.[0]?.value || `${username || id}@github.local`;
-    return { githubId: id, name: displayName || username, email: address.toLowerCase(), isVerified: true };
-  });
-  passport.use(new GitHubStrategy({ ...config.github, store }, findOrCreate));
+  const findPrimary = (emails) => emails.find(({ primary, verified }) => primary && verified);
+  passport.use(new GitHubStrategy({ ...config.github, store, allRawEmails: true }, signInWith('github', findPrimary)));
 }

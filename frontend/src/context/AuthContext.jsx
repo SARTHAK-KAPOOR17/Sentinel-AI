@@ -21,16 +21,6 @@ export function AuthProvider({ children }) {
   };
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const token = params.get('token');
-    if (token) {
-      authService.setStoredToken(token);
-      params.delete('token');
-      const nextSearch = params.toString();
-      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
-      window.history.replaceState({}, '', nextUrl);
-    }
-
     authService
       .fetchCurrentUser()
       .then((profile) => setUser(profile.user || null))
@@ -40,7 +30,6 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     await authService.logout().catch(() => {});
-    authService.clearStoredToken();
     setUser(null);
     setLoading(false);
   };

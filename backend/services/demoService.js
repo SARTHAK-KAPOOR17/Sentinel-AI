@@ -1,7 +1,7 @@
 import { config } from '../config/env.js';
 import { AppError } from '../middleware/errors.js';
 import { createServer, findServerByName, replaceApiKey } from '../models/serverModel.js';
-import { createDemoUser, findUserByEmail } from '../models/userModel.js';
+import { createUser, findUserByEmail } from '../models/userModel.js';
 import { createApiKey, forgetServer } from './monitoringService.js';
 
 const DEMO_EMAIL = 'demo@sentinel.local';
@@ -11,12 +11,13 @@ export const isDemoEnabled = () => config.demoLogin;
 // The demo is an account of its own, so visitors see only the servers added
 // for them. It has no password: the demo button is the only way in.
 export async function getDemoUser() {
-  const user = (await findUserByEmail(DEMO_EMAIL)) || (await createDemoUser('Demo visitor', DEMO_EMAIL));
+  const user =
+    (await findUserByEmail(DEMO_EMAIL)) ||
+    (await createUser({ name: 'Demo visitor', email: DEMO_EMAIL, isVerified: true, role: 'demo' }));
   if (user.role !== 'demo') {
     throw new Error(`${DEMO_EMAIL} belongs to a normal account, so it cannot be used for the demo.`);
   }
-  const { password: _password, ...publicUser } = user;
-  return publicUser;
+  return user;
 }
 
 // Returns the server's new API key. Running it again for the same name replaces the key.

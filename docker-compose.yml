@@ -45,6 +45,11 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Copy .env.example to .env and fill it in}
       FRONTEND_ORIGIN: ${APP_URL:-http://localhost:8080}
       TELEMETRY_RETENTION_DAYS: ${TELEMETRY_RETENTION_DAYS:-30}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       DEMO_LOGIN: ${DEMO_LOGIN:-false}
       API_REQUESTS_PER_MINUTE: ${API_REQUESTS_PER_MINUTE:-300}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

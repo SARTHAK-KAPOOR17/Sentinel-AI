@@ -39,17 +39,29 @@ const email = z
   .pipe(z.email('Enter a valid email address.'));
 const password = z.string('Enter a password.').max(200, 'Use at most 200 characters for the password.');
 
-export const signUpInput = z.object({
-  name: z
-    .string('Enter your name.')
-    .trim()
-    .min(2, 'Name must be at least 2 characters.')
-    .max(80, 'Use at most 80 characters for the name.'),
-  email,
-  password: password.min(8, 'Password must be at least 8 characters.')
-});
+const newPassword = password.min(8, 'Password must be at least 8 characters.');
+const personName = z
+  .string('Enter your name.')
+  .trim()
+  .min(2, 'Name must be at least 2 characters.')
+  .max(80, 'Use at most 80 characters for the name.');
+const secret = z.string('This link is incomplete.').regex(/^[\w-]{43}$/, 'This link is incomplete. Open it from the email again.');
+
+export const signUpInput = z.object({ name: personName, email, password: newPassword });
 
 export const signInInput = z.object({ email, password: password.min(1, 'Enter your password.') });
+
+export const emailInput = z.object({ email });
+
+export const linkInput = z.object({ secret });
+
+export const resetPasswordInput = z.object({ secret, password: newPassword });
+
+export const nameInput = z.object({ name: personName });
+
+export const newPasswordInput = z.object({ currentPassword: password.min(1, 'Enter your current password.'), newPassword });
+
+export const deleteAccountInput = z.object({ confirmation: z.string('Confirm that you want to delete your account.').max(254) });
 
 export const scenarioInput = z.object({ cpu: percent, ram: percent, disk: percent, temperature });
 
