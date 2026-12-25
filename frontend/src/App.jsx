@@ -7,7 +7,7 @@ import Loading, { LoadError } from './components/Loading.jsx';
 import Main from './components/Main.jsx';
 import Landing from './pages/Landing.jsx';
 import NotFound from './pages/NotFound.jsx';
-import { useOptions, useUser } from './queries.js';
+import { useIsLoadingOptions, useUser } from './queries.js';
 
 // Visitors do not download the pages that need an account, and the other way round.
 const SignedIn = lazy(() => import('./SignedIn.jsx'));
@@ -57,9 +57,10 @@ function ForUsers({ user }) {
 
 export default function App() {
   const { data: user, error, refetch } = useUser();
-  // Several pages need this. If it came later, their content would jump.
-  useOptions();
-  if (user === undefined) return error ? <LoadError title="Sentinel does not answer." error={error} onRetry={refetch} /> : <Loading />;
+  // Several pages need the options. If they came later, the content would jump.
+  const isLoadingOptions = useIsLoadingOptions();
+  if (user === undefined && error) return <LoadError title="Sentinel does not answer." error={error} onRetry={refetch} />;
+  if (user === undefined || isLoadingOptions) return <Loading />;
 
   return (
     <Suspense fallback={<Loading />}>

@@ -28,7 +28,9 @@ async function loadUser() {
 
 // Asking now and then also keeps the session alive while a page stays open.
 export const useUser = () => useQuery({ queryKey: ['user'], queryFn: loadUser, staleTime: MINUTE, refetchInterval: 60 * MINUTE });
-export const useOptions = () => useQuery({ queryKey: ['options'], queryFn: api.getOptions, staleTime: Infinity }).data ?? {};
+const useOptionsQuery = () => useQuery({ queryKey: ['options'], queryFn: api.getOptions, staleTime: Infinity });
+export const useOptions = () => useOptionsQuery().data ?? {};
+export const useIsLoadingOptions = () => useOptionsQuery().isPending;
 export const useDemo = (enabled) => useQuery({ queryKey: ['demo'], queryFn: api.getDemo, enabled, refetchInterval: 10 * SECOND });
 
 // Whether live updates arrive. Without them, the pages ask again and again.

@@ -50,17 +50,26 @@ function SignInForm() {
   );
 }
 
-function LiveDemo() {
-  const { data } = useDemo(true);
-  if (!data?.servers.length) return null;
-  const { title, text } = describeServers(data.servers);
+function DemoServers({ servers, activity }) {
+  const { title, text } = describeServers(servers);
   return (
-    <section aria-labelledby="demo" className="border-t border-line py-10">
-      <h2 id="demo" className="text-2xl">The demo, right now</h2>
+    <>
       <p className="mt-1 mb-6 max-w-2xl text-lg">
         <strong>{title}</strong> {text} These are real machines, and their readings are renewed every few seconds.
       </p>
-      <ServerList servers={data.servers} activity={data.activity} isLink={false} />
+      <ServerList servers={servers} activity={activity} isLink={false} />
+    </>
+  );
+}
+
+function LiveDemo() {
+  const { data, isError } = useDemo(true);
+  if (data ? !data.servers.length : isError) return null;
+  // The space is taken from the start, so that nothing jumps when the readings arrive.
+  return (
+    <section aria-labelledby="demo" className="min-h-80 border-t border-line py-10">
+      <h2 id="demo" className="text-2xl">The demo, right now</h2>
+      {data ? <DemoServers {...data} /> : null}
     </section>
   );
 }
