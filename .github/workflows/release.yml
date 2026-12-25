@@ -1,0 +1,69 @@
+# Runs for every change that reaches the main branch. Once all tests have passed, the
+# tested images are published. The live server fetches them by itself, so GitHub needs no
+# key to it.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer change makes the release of an older one pointless.
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  docker:
+    uses: ./.github/workflows/docker.yml
+
+  publish:
+    needs: [tests, docker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    env:
+      IMAGES: ghcr.io/sarthak-kapoor17/sentinel-ai
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: images
+      - run: docker load --input images.tar.zst
+      - name: Sign in to the registry
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Publish the tested images
+        run: |
+          for part in backend web; do
+            for tag in "$GITHUB_SHA" latest; do
+              docker tag "sentinel-ai-$part" "$IMAGES-$part:$tag"
+            done
+            docker push --quiet "$IMAGES-$part:$GITHUB_SHA"
+          done
+          # Servers look at "latest", so it changes when everything else is there.
+          docker push --quiet "$IMAGES-backend:latest"
+          docker push --quiet "$IMAGES-web:latest"
+
+  live:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://sentinel-sarthak.malaysiawest.cloudapp.azure.com
+    steps:
+      # The server goes back to the version before if this one does not work there. It
+      # then never shows up here, and GitHub tells the owner.
+      - name: Wait until the live site runs this version
+        env:
+          SITE: https://sentinel-sarthak.malaysiawest.cloudapp.azure.com
+        run: |
+          until curl -fsS --max-time 10 "$SITE/health" | jq -e '.version == env.GITHUB_SHA' > /dev/null; do sleep 15; done
+          echo 'This version is live.'

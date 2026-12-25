@@ -2,8 +2,8 @@ name: Tests
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # On the main branch, release.yml runs this.
+  workflow_call:
 
 permissions:
   contents: read
@@ -24,6 +24,9 @@ jobs:
         with:
           python-version: '3.14'
       - run: pipx run ruff==0.17.8 check agent
+      - run: shellcheck -x deploy/*.sh
+      - name: Check the workflows
+        run: docker run --rm --volume "$PWD:/repo:ro" --workdir /repo rhysd/actionlint:1.7.12 -ignore SC2016
 
   backend:
     strategy:

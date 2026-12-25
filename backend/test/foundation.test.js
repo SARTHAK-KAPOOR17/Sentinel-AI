@@ -76,7 +76,8 @@ test('other websites cannot act in a user\'s name', async () => {
 });
 
 test('the health checks and the metrics answer', async () => {
-  assert.deepEqual((await call('GET', '/health/ready')).data, { success: true, database: 'ok', cache: 'ok' });
+  assert.deepEqual((await call('GET', '/health')).data, { success: true, version: 'development' });
+  assert.deepEqual((await call('GET', '/health/ready')).data, { success: true, database: 'ok', cache: 'ok', lastBackup: null });
   const { apiKey } = await addServer(await signUp('measured'));
   assert.equal((await sendReadings(apiKey, [READING])).status, 202);
   const { data } = await call('GET', '/metrics');

@@ -1,8 +1,17 @@
-# Added on a public server: gets an HTTPS certificate for DOMAIN and renews it.
-# deploy/setup.sh switches this on through COMPOSE_FILE in .env.
+# Added on a public server. deploy/setup.sh switches this on through COMPOSE_FILE in .env.
 services:
+  # Runs the images that were tested, instead of building new ones.
+  backend:
+    image: ${IMAGES}-backend:${VERSION}
+  web:
+    image: ${IMAGES}-web:${VERSION}
+
+  # Gets an HTTPS certificate for DOMAIN, and renews it.
   https:
     image: caddy:2-alpine
+    logging:
+      driver: local
+      options: { max-size: 10m, max-file: '3' }
     restart: unless-stopped
     depends_on:
       web:

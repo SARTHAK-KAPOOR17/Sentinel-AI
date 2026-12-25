@@ -1,0 +1,26 @@
+# Looks at the live site from outside, every hour. When something is wrong, GitHub sends
+# an email to the owner.
+name: Live site
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HOST: sentinel-sarthak.malaysiawest.cloudapp.azure.com
+    steps:
+      - name: The site and its database answer
+        run: curl -fsS --retry 5 --retry-delay 20 --retry-all-errors --max-time 20 "https://$HOST/health/ready" | jq -e '.success'
+      - name: The data was saved in the last day
+        run: curl -fsS --max-time 20 "https://$HOST/health/ready" | jq -e '.lastBackup | sub("[.][0-9]+Z$"; "Z") | fromdate > now - 26 * 60 * 60'
+      - name: Readings arrive
+        run: curl -fsS --max-time 20 "https://$HOST/api/demo" | jq -e '.servers | any(.status != "Offline")'
+      - name: The certificate is valid for another week
+        run: openssl s_client -connect "$HOST:443" -servername "$HOST" < /dev/null 2> /dev/null | openssl x509 -noout -checkend $((7 * 24 * 60 * 60))

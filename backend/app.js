@@ -22,11 +22,11 @@ export function createApp() {
   app.use(logRequests, measureRequests, helmet());
 
   // "Is the process running?" and "can it do its work?" are different questions.
-  app.get('/health', (_req, res) => res.json({ success: true, service: 'sentinel-ai-api' }));
+  app.get('/health', (_req, res) => res.json({ success: true, version: config.version }));
   app.get('/health/ready', async (_req, res) => {
-    await query('SELECT 1');
+    const { rows } = await query("SELECT finished_at FROM maintenance WHERE task = 'backup'");
     // The app works without the cache, only slower, so that is not a failure.
-    res.json({ success: true, database: 'ok', cache: isCacheReady() ? 'ok' : 'unavailable' });
+    res.json({ success: true, database: 'ok', cache: isCacheReady() ? 'ok' : 'unavailable', lastBackup: rows[0]?.finished_at ?? null });
   });
   app.get('/metrics', sendMetrics);
 

@@ -4,6 +4,7 @@ backend/node_modules/
 frontend/node_modules/
 .env
 backend/.data/
+backups/
 agent/agent.env
 .venv/
 __pycache__/

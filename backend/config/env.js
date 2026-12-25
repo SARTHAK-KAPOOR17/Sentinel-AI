@@ -13,6 +13,7 @@ const number = (fallback, minimum) =>
 const environment = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: number(5001, 0),
+  VERSION: text,
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'silent']).default('info'),
   FRONTEND_ORIGIN: text.pipe(z.url().default('http://localhost:5173')),
 
@@ -82,6 +83,8 @@ export function readConfig(source) {
 
   return Object.freeze({
     isProduction,
+    // The commit that this was built from, on a server.
+    version: env.VERSION || 'development',
     port: env.PORT,
     logLevel: env.LOG_LEVEL,
     frontendOrigin: env.FRONTEND_ORIGIN.replace(/\/$/, ''),

@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up the data of Sentinel AI
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+ExecStart=@PROJECT@/deploy/backup.sh
+TimeoutStartSec=1h

@@ -2,8 +2,8 @@ name: Docker
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # On the main branch, release.yml runs this and publishes the images that it tested.
+  workflow_call:
 
 permissions:
   contents: read
@@ -17,6 +17,7 @@ jobs:
         shell: bash
     env:
       APP: http://localhost:8080
+      VERSION: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v7
 
@@ -35,7 +36,7 @@ jobs:
       - name: Serve the dashboard and the API on one port
         run: |
           curl -fsS "$APP/dashboard" | grep -q '<div id="root">'
-          curl -fsS "$APP/health" | jq -e .success
+          curl -fsS "$APP/health" | jq -e '.success and .version == env.VERSION'
           test "$(curl -s -o /dev/null -w '%{http_code}' "$APP/api/servers")" = 401
           curl -fsSI "$APP/dashboard" | grep -qi '^content-security-policy:'
           # Compressed, also for requests that come through the HTTPS proxy.
@@ -81,6 +82,17 @@ jobs:
           curl -fsS -H 'Content-Type: application/json' "$APP/auth/login" \
             -d '{"email":"ci@example.test","password":"ci-password-1"}' > /dev/null
           curl -fsS --cookie session "$APP/api/servers" | jq -e '.[0].name == "runner" and .[0].ram > 0'
+
+      - name: Save the images for the release
+        if: github.event_name == 'push'
+        run: docker save sentinel-ai-backend sentinel-ai-web | zstd --threads=0 -o images.tar.zst
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: images
+          path: images.tar.zst
+          compression-level: 0
+          retention-days: 1
 
       - name: Show logs
         if: failure()
@@ -129,7 +141,7 @@ jobs:
           ! command -v docker
 
       - name: Set up the server
-        run: sudo ./deploy/setup.sh localhost
+        run: sudo ./deploy/setup.sh localhost --build
 
       - name: Show this machine in the read-only demo
         run: &check-demo |
@@ -149,18 +161,24 @@ jobs:
           test "$(stat -c %a .env)" = 600
           test "$(sudo stat -c %a /etc/sentinel-agent.env)" = 600
           curl -fsS http://127.0.0.1:8080/health > /dev/null
-          ! curl -fsS --max-time 3 "http://$(hostname -I | cut -d' ' -f1):8080/health"
+          if curl -fsS --max-time 3 "http://$(hostname -I | cut -d' ' -f1):8080/health"; then
+            echo 'Other computers can reach the app without HTTPS.'
+            exit 1
+          fi
           curl -s -o /dev/null -w '%{redirect_url}' http://localhost/ | grep -q '^https://'
           # Opened by its number, the site sends visitors to its name.
           test "$(curl -s -o /dev/null -w '%{redirect_url}' -H 'Host: 203.0.113.5' http://localhost/privacy)" = https://localhost/privacy
 
-      - name: Update by running it again
+      - name: Keep the secrets when it runs again
         run: |
           sudo grep -E '^(POSTGRES_PASSWORD|JWT_SECRET)=' .env | sort | sha256sum > before
-          sudo ./deploy/setup.sh localhost
+          sudo ./deploy/setup.sh localhost --build
           sudo grep -E '^(POSTGRES_PASSWORD|JWT_SECRET)=' .env | sort | sha256sum | diff - before
 
-      - name: Still show this machine after the update
+      - name: Update, go back from broken versions, and restore a backup
+        run: sudo ./deploy/test.sh
+
+      - name: Still show this machine after all that
         run: *check-demo
 
       - name: Show logs

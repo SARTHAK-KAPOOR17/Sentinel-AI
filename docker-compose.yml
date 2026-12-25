@@ -1,7 +1,19 @@
 name: sentinel-ai
 
+# Each container keeps its newest 30 MB of logs, so they never fill the disk.
+x-logs: &logs
+  logging:
+    driver: local
+    options: { max-size: 10m, max-file: '3' }
+
+# The published images say which commit they were built from.
+x-labels: &labels
+  org.opencontainers.image.source: https://github.com/SARTHAK-KAPOOR17/Sentinel-AI
+  org.opencontainers.image.revision: ${VERSION:-}
+
 services:
   db:
+    <<: *logs
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
@@ -19,6 +31,7 @@ services:
   # Holds only copies and counters, so it saves nothing to disk. The app keeps
   # working without it, but then reads everything from the database.
   cache:
+    <<: *logs
     image: redis:8-alpine
     restart: unless-stopped
     command: redis-server --save "" --maxmemory 64mb --maxmemory-policy allkeys-lru
@@ -29,7 +42,10 @@ services:
       retries: 10
 
   backend:
-    build: ./backend
+    <<: *logs
+    build:
+      context: ./backend
+      labels: *labels
     restart: unless-stopped
     depends_on:
       db:
@@ -37,6 +53,7 @@ services:
       cache:
         condition: service_started
     environment:
+      VERSION: ${VERSION:-}
       DB_HOST: db
       DB_NAME: sentinel_ai
       DB_USER: sentinel
@@ -60,8 +77,10 @@ services:
       GITHUB_CALLBACK_URL: ${APP_URL:-http://localhost:8080}/auth/github/callback
 
   web:
+    <<: *logs
     build:
       context: ./frontend
+      labels: *labels
       additional_contexts:
         agent: ./agent
     restart: unless-stopped
