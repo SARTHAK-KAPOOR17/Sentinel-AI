@@ -1,0 +1,8 @@
+global:
+  scrape_interval: 10s
+
+scrape_configs:
+  - job_name: backend
+    # Finds every backend, also when there are several.
+    dns_sd_configs:
+      - { names: [backend], type: A, port: 5001, refresh_interval: 10s }

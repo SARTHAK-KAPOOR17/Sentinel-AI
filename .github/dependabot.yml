@@ -9,6 +9,8 @@ updates:
   - package-ecosystem: pip
     directory: /agent
     schedule: { interval: monthly }
+    # The agent also runs on older systems, so it accepts older versions too.
+    versioning-strategy: increase-if-necessary
   - package-ecosystem: docker
     directories: ['/backend', '/frontend']
     schedule: { interval: monthly }
