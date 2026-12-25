@@ -9,6 +9,8 @@ const FOLDER = new URL('../migrations/', import.meta.url);
 const LOCK_ID = 726_655;
 
 export async function migrate(connection) {
+  // Changing a big table can take longer than the app's own queries may.
+  await connection.query('SET LOCAL statement_timeout = 0');
   // Two backends that start together must not run the same step twice.
   await connection.query('SELECT pg_advisory_xact_lock($1)', [LOCK_ID]);
   await connection.run(

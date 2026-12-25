@@ -7,32 +7,30 @@ import { assessRisk } from './riskService.js';
 
 // Changes clear these at once. The limit is for the rare case that a change
 // happens in the same instant as a value is being loaded.
-const REMEMBER_SECONDS = 60;
+const REMEMBER = 60_000;
 // CPU is averaged over this many readings so a momentary spike is not an alert.
 const CPU_SMOOTHING_POINTS = 6;
 
+// Only the hash of a key is stored. A key is 256 random bits, which nobody can
+// guess, so a fast hash is enough. Passwords are different: people choose them.
+const hash = (key) => createHash('sha256').update(key).digest('hex');
+
 export function createApiKey() {
-  return `sentinel_${randomBytes(32).toString('base64url')}`;
+  const key = `sentinel_${randomBytes(32).toString('base64url')}`;
+  return { key, keyHash: hash(key) };
 }
 
-// Keys are long and random, so a fast hash is enough; only the hash is stored.
-export function hashApiKey(apiKey) {
-  return createHash('sha256').update(apiKey).digest('hex');
-}
-
-const serversKey = (userId) => `servers:${userId}`;
-const apiKeyKey = (apiKeyHash) => `api-key:${apiKeyHash}`;
+const listOf = (userId) => `servers:${userId}`;
+const serverWith = (keyHash) => `server-by-key:${keyHash}`;
 
 // Called for every reading that arrives, so the answer is remembered.
-export function findServerByApiKey(apiKey) {
-  const hash = hashApiKey(apiKey);
-  return cached(apiKeyKey(hash), REMEMBER_SECONDS, () => findServerByKeyHash(hash));
+export function findServerByApiKey(key) {
+  const keyHash = hash(key);
+  return cached(serverWith(keyHash), REMEMBER, () => findServerByKeyHash(keyHash));
 }
 
 // To be called after a server was added, changed or deleted.
-export function forgetServer({ user_id: userId, api_key_hash: apiKeyHash }) {
-  return forget(serversKey(userId), ...(apiKeyHash ? [apiKeyKey(apiKeyHash)] : []));
-}
+export const forgetServer = ({ user_id: userId, api_key_hash: keyHash }) => forget(listOf(userId), serverWith(keyHash));
 
 function describeServer(row, readings, now) {
   const { user_id: _userId, last_seen_at: lastSeenAt, created_at: createdAt, ...details } = row;
@@ -94,7 +92,7 @@ function summarize(servers) {
 }
 
 export async function getDashboard(userId) {
-  const rows = await cached(serversKey(userId), REMEMBER_SECONDS, () => listServers(userId));
+  const rows = await cached(listOf(userId), REMEMBER, () => listServers(userId));
   const readings = await getRecentReadings(rows.map(({ id }) => id));
   const now = Date.now();
   const servers = rows.map((row) => describeServer(row, readings.get(row.id), now));

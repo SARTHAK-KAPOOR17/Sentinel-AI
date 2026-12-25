@@ -35,7 +35,7 @@ export async function replaceApiKey(userId, serverId, apiKeyHash) {
 }
 
 export async function findServerByKeyHash(apiKeyHash) {
-  const result = await db.query(`SELECT ${SERVER_COLUMNS} FROM servers WHERE api_key_hash = $1`, [apiKeyHash]);
+  const result = await db.query(`SELECT ${SERVER_COLUMNS}, api_key_hash FROM servers WHERE api_key_hash = $1`, [apiKeyHash]);
   return result.rows[0] || null;
 }
 

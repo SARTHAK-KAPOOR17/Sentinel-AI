@@ -1,16 +1,48 @@
-import { countUse } from '../services/cache.js';
+import { createHash } from 'node:crypto';
+import rateLimit from 'express-rate-limit';
+import { countUse, forget, uncountUse } from '../services/cache.js';
 import { AppError } from './errors.js';
 
-// Allows a number of requests per period, counted in the cache so that the limit
-// holds across all backends. By default each address is counted on its own.
-export function limitRequests({ name, max, seconds, by = (req) => req.ip, message = 'Too many requests. Wait a minute and try again.' }) {
-  return async (req, res, next) => {
-    const count = await countUse(`limit:${name}:${by(req)}`, seconds);
-    res.set({ 'RateLimit-Limit': max, 'RateLimit-Remaining': Math.max(0, max - count) });
-    if (count > max) {
-      res.set('Retry-After', seconds);
-      throw new AppError(429, message);
-    }
-    next();
-  };
+export const SECOND = 1000;
+export const MINUTE = 60 * SECOND;
+export const HOUR = 60 * MINUTE;
+
+// Counts in the cache, so that a limit holds for all backends together. Keys are
+// hashed: they can be long, and some contain an email address.
+class SharedCounter {
+  constructor(name) {
+    this.prefix = `limit:${name}:`;
+  }
+  init({ windowMs }) {
+    this.period = windowMs;
+  }
+  keyFor(key) {
+    return this.prefix + createHash('sha256').update(key).digest('base64url');
+  }
+  async increment(key) {
+    const { count, remaining } = await countUse(this.keyFor(key), this.period);
+    return { totalHits: count, resetTime: new Date(Date.now() + remaining) };
+  }
+  decrement(key) {
+    return uncountUse(this.keyFor(key));
+  }
+  resetKey(key) {
+    return forget(this.keyFor(key));
+  }
+}
+
+// Allows a number of requests per period. Unless `by` says otherwise, each address
+// is counted on its own. With `onlyFailures`, requests that succeed do not count.
+export function limitRequests({ name, max, period = MINUTE, by, skip, onlyFailures = false, message = 'Too many requests. Wait a minute and try again.' }) {
+  return rateLimit({
+    store: new SharedCounter(name),
+    limit: max,
+    windowMs: period,
+    keyGenerator: by,
+    skip,
+    skipSuccessfulRequests: onlyFailures,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (_req, _res, next) => next(new AppError(429, message))
+  });
 }

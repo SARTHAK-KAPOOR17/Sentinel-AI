@@ -18,10 +18,9 @@ const environment = {
   ...process.env,
   POSTGRES_PASSWORD: secret(),
   JWT_SECRET: secret(),
-  SESSION_SECRET: secret(),
   APP_PORT: '127.0.0.1:0', // any free port
   DEMO_LOGIN: 'false',
-  // These users never pause, so the normal limit per user would stop them.
+  // These users never pause, so the normal limits would stop them.
   API_REQUESTS_PER_MINUTE: '1000000'
 };
 
@@ -40,8 +39,9 @@ function docker(args, input) {
 const compose = (args, input) =>
   docker(['compose', '--project-name', PROJECT, '--file', 'docker-compose.yml', '--progress', 'quiet', ...args], input);
 // PostgreSQL's own count of finished transactions. Every query here is one.
+const COUNT = "SELECT pg_stat_clear_snapshot(), xact_commit FROM pg_stat_database WHERE datname = 'sentinel_ai'";
 const countQueries = () =>
-  Number(compose(['exec', '-T', 'db', 'psql', '-U', 'sentinel', '-d', 'sentinel_ai', '-Atc', "SELECT pg_stat_clear_snapshot(), sum(xact_commit) FROM pg_stat_database WHERE datname = 'sentinel_ai'"]).split('|').at(-1));
+  Number(compose(['exec', '-T', 'db', 'psql', '-U', 'sentinel', '-d', 'sentinel_ai', '-Atc', COUNT]).split('|').at(-1));
 const removeTestCopy = () => compose(['down', '--volumes', '--rmi', 'local']);
 
 process.once('SIGINT', () => {
@@ -75,9 +75,8 @@ try {
     ],
     people
   );
-  const queries = countQueries() - queriesBefore;
-  const requests = [...report.matchAll(/round \d' +│ (\d+)/g)].reduce((sum, [, count]) => sum + Number(count), 0);
-  console.log(`${report}\nDatabase queries during the test: ${queries.toLocaleString('en')} for ${requests.toLocaleString('en')} measured dashboards.\nThe app and the test shared one computer: ${cpus()[0].model.trim()}.`);
+  const queries = (countQueries() - queriesBefore).toLocaleString('en');
+  console.log(`${report}\nDatabase queries during the test: ${queries}.\nThe app and the test shared one computer: ${cpus()[0].model.trim()}.`);
 } finally {
   removeTestCopy();
 }

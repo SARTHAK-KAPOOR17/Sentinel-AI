@@ -1,53 +1,56 @@
 import express from 'express';
 import { AppError } from '../middleware/errors.js';
-import { limitRequests } from '../middleware/rateLimit.js';
+import { limitRequests, SECOND } from '../middleware/rateLimit.js';
 import { createServer, deleteServer, replaceApiKey, saveReadings } from '../models/serverModel.js';
 import { parse, scenarioInput, serverId, serverInput, telemetryInput } from '../schemas.js';
-import { claim } from '../services/cache.js';
 import { announceChange } from '../services/liveUpdates.js';
 import { readingsReceived } from '../services/metrics.js';
-import { createApiKey, findServerByApiKey, forgetServer, getDashboard, hashApiKey } from '../services/monitoringService.js';
+import { createApiKey, findServerByApiKey, forgetServer, getDashboard } from '../services/monitoringService.js';
 import { rememberReadings } from '../services/recentReadings.js';
 import { assessRisk } from '../services/riskService.js';
 
-const MIN_INGEST_INTERVAL_MS = 1000;
 const FOREIGN_KEY_VIOLATION = '23503';
 const serverNotFound = () => new AppError(404, 'This server does not exist.');
 
 // Called by agents, authenticated with a server's API key.
 export const ingestRouter = express.Router();
-const countWrongKeys = limitRequests({ name: 'wrong-key', max: 30, seconds: 60 });
-const invalidKey = () => new AppError(401, 'Invalid API key');
 
-ingestRouter.post('/telemetry', async (req, res) => {
-  const [scheme, apiKey] = (req.headers.authorization || '').split(' ');
-  const server = scheme === 'Bearer' && apiKey ? await findServerByApiKey(apiKey) : null;
-  if (!server) {
-    // Only wrong keys count, so an office with many servers behind one address is fine.
-    await countWrongKeys(req, res, () => {});
-    throw invalidKey();
-  }
-  if (!(await claim(`ingest:${server.id}`, MIN_INGEST_INTERVAL_MS))) throw new AppError(429, 'Send at most one request per second');
+async function findSender(req, _res, next) {
+  const [scheme, key] = (req.headers.authorization || '').split(' ');
+  req.server = scheme === 'Bearer' && key ? await findServerByApiKey(key) : null;
+  next();
+}
+// Only wrong keys count here, so any number of servers can share one address.
+const limitWrongKeys = limitRequests({ name: 'wrong-key', max: 30, skip: (req) => Boolean(req.server) });
+const wrongKey = () => new AppError(401, 'Invalid API key');
+const refuseWrongKeys = (req, _res, next) => next(req.server ? undefined : wrongKey());
+const limitPerServer = limitRequests({
+  name: 'server',
+  max: 1,
+  period: SECOND,
+  by: (req) => req.server.id,
+  message: 'Send at most one request per second'
+});
 
-  const input = parse(telemetryInput, req.body, { showField: true });
+ingestRouter.post('/telemetry', findSender, limitWrongKeys, refuseWrongKeys, limitPerServer, async (req, res) => {
+  const { server } = req;
+  const { host, readings: received } = parse(telemetryInput, req.body, { showField: true });
   const receivedAt = new Date();
-  const readings = input.readings.map(({ ageSeconds, ...values }) => ({
-    time: new Date(receivedAt - ageSeconds * 1000).toISOString(),
+  const readings = received.map(({ ageSeconds, ...values }) => ({
+    time: new Date(receivedAt - ageSeconds * SECOND).toISOString(),
     ...values
   }));
   try {
-    await saveReadings(server.id, { host: input.host, readings, receivedAt });
+    await saveReadings(server.id, { host, readings, receivedAt });
   } catch (error) {
-    // The server was deleted a moment ago, and its key was still remembered.
+    // The server was deleted a moment ago, while its key was still remembered.
     if (error.code !== FOREIGN_KEY_VIOLATION) throw error;
-    await forgetServer({ ...server, api_key_hash: hashApiKey(apiKey) });
-    throw invalidKey();
+    await forgetServer(server);
+    throw wrongKey();
   }
   await rememberReadings(server.id, readings);
-  const { hostname, os } = input.host;
-  if ((hostname && hostname !== server.hostname) || (os && os !== server.os)) {
-    await forgetServer({ ...server, api_key_hash: hashApiKey(apiKey) });
-  }
+  const isRenamed = (host.hostname && host.hostname !== server.hostname) || (host.os && host.os !== server.os);
+  if (isRenamed) await forgetServer(server);
   readingsReceived.inc(readings.length);
   announceChange(server.user_id);
   res.status(202).json({ success: true, accepted: readings.length });
@@ -78,8 +81,8 @@ dashboardRouter.get('/servers/:id', async (req, res) => {
 
 dashboardRouter.post('/servers', async (req, res) => {
   const input = parse(serverInput, req.body);
-  const apiKey = createApiKey();
-  const server = await createServer({ ...input, userId: req.user.id, apiKeyHash: hashApiKey(apiKey) });
+  const { key: apiKey, keyHash } = createApiKey();
+  const server = await createServer({ ...input, userId: req.user.id, apiKeyHash: keyHash });
   await forgetServer(server);
   announceChange(req.user.id);
   // The only time the key is ever returned.
@@ -87,8 +90,8 @@ dashboardRouter.post('/servers', async (req, res) => {
 });
 
 dashboardRouter.post('/servers/:id/rotate-key', async (req, res) => {
-  const apiKey = createApiKey();
-  const before = await replaceApiKey(req.user.id, req.params.id, hashApiKey(apiKey));
+  const { key: apiKey, keyHash } = createApiKey();
+  const before = await replaceApiKey(req.user.id, req.params.id, keyHash);
   if (!before) throw serverNotFound();
   await forgetServer(before);
   res.json({ success: true, apiKey });

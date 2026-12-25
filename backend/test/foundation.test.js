@@ -11,10 +11,10 @@ const { migrate } = await import('../config/migrate.js');
 after(() => backend.stop());
 
 test('production refuses to start with a missing or weak secret', () => {
-  const production = { NODE_ENV: 'production', DB_HOST: 'db', JWT_SECRET: 'a'.repeat(64), SESSION_SECRET: 'b'.repeat(64) };
+  const production = { NODE_ENV: 'production', DB_HOST: 'db', JWT_SECRET: 'a'.repeat(64) };
   assert.equal(readConfig(production).isProduction, true);
   assert.throws(() => readConfig({ ...production, JWT_SECRET: '' }), /JWT_SECRET must be a random value/);
-  assert.throws(() => readConfig({ ...production, SESSION_SECRET: 'short' }), /SESSION_SECRET must be a random value/);
+  assert.throws(() => readConfig({ ...production, JWT_SECRET: 'short' }), /JWT_SECRET must be a random value/);
   assert.throws(() => readConfig({ ...production, DB_HOST: '' }), /DATABASE_URL or DB_HOST/);
   assert.throws(() => readConfig({ ...production, PORT: 'abc' }), /PORT/);
 });

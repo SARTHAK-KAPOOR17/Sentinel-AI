@@ -3,7 +3,7 @@ import { createApp } from './app.js';
 import { closeDatabase, initializeDatabase } from './config/db.js';
 import { config } from './config/env.js';
 import { deleteReadingsOlderThan } from './models/serverModel.js';
-import { claim, closeCache, connectCache } from './services/cache.js';
+import { closeCache, connectCache, isFirst } from './services/cache.js';
 import { getDemoUser } from './services/demoService.js';
 import { refreshOpenDashboards, startLiveUpdates, stopLiveUpdates } from './services/liveUpdates.js';
 import { logger } from './services/logger.js';
@@ -44,14 +44,14 @@ process.on('uncaughtException', (error) => {
 });
 
 await initializeDatabase();
-await connectCache();
+connectCache();
 if (config.demoLogin) await getDemoUser();
 
 const httpServer = createServer(createApp());
 await startLiveUpdates(httpServer);
 await repeat('delete old readings', HOUR, async () => {
   // With several backends, only the first one each hour does this.
-  if (await claim('job:delete-old-readings', HOUR - MINUTE)) await deleteReadingsOlderThan(config.retentionDays);
+  if (await isFirst('job:delete-old-readings', HOUR - MINUTE)) await deleteReadingsOlderThan(config.retentionDays);
 });
 await repeat('refresh open dashboards', 10 * SECOND, refreshOpenDashboards);
 

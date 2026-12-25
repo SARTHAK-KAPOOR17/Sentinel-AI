@@ -27,7 +27,6 @@ const environment = z.object({
   REDIS_URL: text,
 
   JWT_SECRET: text,
-  SESSION_SECRET: text,
   GOOGLE_CLIENT_ID: text,
   GOOGLE_CLIENT_SECRET: text,
   GOOGLE_CALLBACK_URL: text,
@@ -84,7 +83,6 @@ export function readConfig(source) {
     },
     redisUrl: env.REDIS_URL,
     jwtSecret: secret('JWT_SECRET', env.JWT_SECRET, isProduction),
-    sessionSecret: secret('SESSION_SECRET', env.SESSION_SECRET, isProduction),
     google: signInWith(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_CALLBACK_URL || 'http://localhost:5001/auth/google/callback'),
     github: signInWith(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET, env.GITHUB_CALLBACK_URL || 'http://localhost:5001/auth/github/callback'),
     demoLogin: env.DEMO_LOGIN,

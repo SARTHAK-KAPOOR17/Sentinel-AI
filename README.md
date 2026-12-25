@@ -43,7 +43,7 @@ Monitored machine            Backend (Node, port 5001)            Browser
 
 ## Run it with Docker
 
-You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose. Copy `.env.example` to `.env` and give `POSTGRES_PASSWORD`, `JWT_SECRET` and `SESSION_SECRET` a different long random value each, for example from `openssl rand -hex 32`. Then:
+You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose. Copy `.env.example` to `.env` and give `POSTGRES_PASSWORD` and `JWT_SECRET` a different long random value each, for example from `openssl rand -hex 32`. Then:
 
 ```bash
 docker compose up --build -d
@@ -170,12 +170,13 @@ Without Docker, put these in `backend/.env`. Docker Compose sets them from the r
 | `NODE_ENV` | unset | Must be `production` when deployed |
 | `PORT` | `5001` | HTTP port |
 | `FRONTEND_ORIGIN` | `http://localhost:5173` | Dashboard address, without a trailing slash |
-| `SESSION_SECRET`, `JWT_SECRET` | local values | Random strings of at least 32 characters, required in production |
+| `JWT_SECRET` | a local value | Random string of at least 32 characters, required in production |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` or `silent` |
 | `DATABASE_URL` | unset | PostgreSQL connection string |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | unset | Alternative to `DATABASE_URL` |
 | `DB_SSL` | `false` | Set to `true` if the database requires SSL |
 | `DEMO_LOGIN` | `false` | `true` lets visitors open a read-only demo account |
+| `API_REQUESTS_PER_MINUTE` | `300` | Limit per user. One address may send four times as many |
 | `OFFLINE_AFTER_SECONDS` | `40` | Silence before a server counts as offline |
 | `TELEMETRY_RETENTION_DAYS` | `30` | Older readings are deleted |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` | unset | Optional Google sign-in |
@@ -189,6 +190,6 @@ Tables are created and updated on startup, step by step, from the files in `back
 
 **On hosting services,** run the `backend` and `web` containers with a PostgreSQL database and the settings above. The pages and the API must share one address, which nginx in the `web` container takes care of.
 
-In production, the backend refuses to start with a missing or short `JWT_SECRET` or `SESSION_SECRET`.
+In production, the backend refuses to start with a missing or short `JWT_SECRET`.
 
 An email address belongs to one sign-in method. Someone who signed up with a password cannot later use Google or GitHub with the same email, or the other way round. Sign-up does not send a verification email yet.

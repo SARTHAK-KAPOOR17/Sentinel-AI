@@ -27,7 +27,7 @@ jobs:
 
       - name: Build and start
         run: |
-          for name in POSTGRES_PASSWORD JWT_SECRET SESSION_SECRET; do
+          for name in POSTGRES_PASSWORD JWT_SECRET; do
             sed -i "s/^$name=.*/$name=$(openssl rand -hex 32)/" .env
           done
           docker compose up --build --detach --wait --wait-timeout 180
@@ -138,9 +138,9 @@ jobs:
 
       - name: Update by running it again
         run: |
-          sudo grep -E '^(POSTGRES_PASSWORD|JWT_SECRET|SESSION_SECRET)=' .env | sort | sha256sum > before
+          sudo grep -E '^(POSTGRES_PASSWORD|JWT_SECRET)=' .env | sort | sha256sum > before
           sudo ./deploy/setup.sh localhost
-          sudo grep -E '^(POSTGRES_PASSWORD|JWT_SECRET|SESSION_SECRET)=' .env | sort | sha256sum | diff - before
+          sudo grep -E '^(POSTGRES_PASSWORD|JWT_SECRET)=' .env | sort | sha256sum | diff - before
 
       - name: Still show this machine after the update
         run: *check-demo
