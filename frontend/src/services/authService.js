@@ -98,8 +98,8 @@ async function startOAuthLogin(provider) {
   try {
     const response = await fetch(`${API_ORIGIN}/health`, { credentials: 'include' });
     if (!response.ok) throw new Error();
-  } catch (_error) {
-    throw new Error('The sign-in service is not running. Start the project with "npm run dev" and try again.');
+  } catch (error) {
+    throw new Error('The sign-in service is not running. Start the project with "npm run dev" and try again.', { cause: error });
   }
 
   window.location.assign(`${AUTH_URL}/${provider}`);

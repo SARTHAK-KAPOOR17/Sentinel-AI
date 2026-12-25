@@ -63,7 +63,7 @@ Run the agent directly on each machine you want to monitor, not in a container, 
 
 ## Run it for development
 
-You need Node.js 20 or newer and Python 3.10 or newer. You do **not** need to install PostgreSQL: without database settings, the backend runs an embedded PostgreSQL ([PGlite](https://pglite.dev)) and saves its data in `backend/.data`.
+You need Node.js 22 or newer and Python 3.10 or newer. You do **not** need to install PostgreSQL: without database settings, the backend runs an embedded PostgreSQL ([PGlite](https://pglite.dev)) and saves its data in `backend/.data`.
 
 ```bash
 npm install
@@ -102,7 +102,7 @@ npm test --prefix backend
 
 The tests start the real server with a temporary in-memory database.
 
-On every pull request, [GitHub Actions](.github/workflows/tests.yml) runs these tests on Node.js 20 and 26. A [second workflow](.github/workflows/docker.yml) builds the containers, reports the test machine with the real agent, and checks that the data survives replacing every container. It also runs the deployment script on clean Ubuntu machines.
+On every pull request, [GitHub Actions](.github/workflows/tests.yml) runs these tests on Node.js 22 and 26. A [second workflow](.github/workflows/docker.yml) builds the containers, reports the test machine with the real agent, and checks that the data survives replacing every container. It also runs the deployment script on clean Ubuntu machines.
 
 ### Load test
 
