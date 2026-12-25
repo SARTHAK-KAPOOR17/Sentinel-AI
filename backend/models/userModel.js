@@ -1,7 +1,7 @@
 import db from '../config/db.js';
 
 // The password hash is left out on purpose: only findPasswordHash returns it.
-const COLUMNS = `id, name, email, picture, role, is_verified, session_version, created_at,
+const COLUMNS = `id, name, email, picture, role, is_verified, email_alerts, session_version, created_at,
   password IS NOT NULL AS has_password, google_id IS NOT NULL AS has_google, github_id IS NOT NULL AS has_github`;
 const PROVIDER_COLUMNS = { google: 'google_id', github: 'github_id' };
 
@@ -38,8 +38,14 @@ export function connectProvider(userId, provider, { accountId, picture }) {
   );
 }
 
-export const updateName = (userId, name) =>
-  findOne(`UPDATE users SET name = $2, updated_at = NOW() WHERE id = $1 RETURNING ${COLUMNS}`, [userId, name]);
+// Changes only what is given.
+export function updateUser(userId, { name = null, emailAlerts = null }) {
+  return findOne(
+    `UPDATE users SET name = COALESCE($2, name), email_alerts = COALESCE($3, email_alerts), updated_at = NOW()
+     WHERE id = $1 RETURNING ${COLUMNS}`,
+    [userId, name, emailAlerts]
+  );
+}
 
 export const markVerified = (userId) =>
   findOne(`UPDATE users SET is_verified = true, updated_at = NOW() WHERE id = $1 RETURNING ${COLUMNS}`, [userId]);

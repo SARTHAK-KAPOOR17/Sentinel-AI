@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { startBackend } from './helpers.js';
+
+const backend = await startBackend();
+const { addServer, call, signUp } = backend;
+const { query } = await import('../config/db.js');
+after(() => backend.stop());
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+// One reading every "every" milliseconds from one time to another.
+async function record(serverId, { from, to, every, cpu }) {
+  await query(
+    `INSERT INTO telemetry (server_id, recorded_at, cpu, ram, disk)
+     SELECT $1, time, $5, 50, 40 FROM generate_series($2::timestamptz, $3::timestamptz, make_interval(secs => $4)) AS time`,
+    [serverId, new Date(from), new Date(to), every / 1000, cpu]
+  );
+  await query('UPDATE servers SET last_seen_at = $2 WHERE id = $1', [serverId, new Date(to)]);
+}
+const createdAt = (serverId, time) => query('UPDATE servers SET created_at = $2 WHERE id = $1', [serverId, new Date(time)]);
+
+test('a day is shown in steps with averages, peaks and breaks', async () => {
+  const session = await signUp('historian');
+  const { id } = await addServer(session);
+  const now = Date.now();
+  const lastStep = Math.floor(now / (10 * MINUTE)) * 10 * MINUTE;
+  await createdAt(id, now - 48 * HOUR);
+  // Two hours ago: one step with 9 quiet readings and one busy one.
+  const start = lastStep - 2 * HOUR;
+  await record(id, { from: start, to: start + 8 * MINUTE, every: MINUTE, cpu: 10 });
+  await record(id, { from: start + 9 * MINUTE, to: start + 9 * MINUTE, every: MINUTE, cpu: 90 });
+
+  const { status, data } = await call('GET', `/api/servers/${id}/history?range=24h`, { session });
+  assert.equal(status, 200);
+  assert.deepEqual([data.range, data.stepSeconds, data.points.length], ['24h', 600, 144]);
+  const measured = data.points.filter((point) => 'cpu' in point);
+  assert.deepEqual(measured.map(({ time }) => time), [new Date(start).toISOString()]);
+  assert.deepEqual([measured[0].cpu, measured[0].cpuPeak, measured[0].ram, measured[0].temperature], [18, 90, 50, null]);
+  // The steps follow each other without gaps, up to the present.
+  const times = data.points.map(({ time }) => new Date(time).getTime());
+  assert.ok(times.every((time, index) => index === 0 || time - times[index - 1] === 10 * MINUTE));
+  assert.ok(times.at(-1) <= now && times.at(-1) > now - 11 * MINUTE);
+});
+
+test('each range has its own steps', async () => {
+  const session = await signUp('ranger');
+  const { id } = await addServer(session);
+  for (const [range, count] of [['1h', 60], ['7d', 168], ['30d', 180]]) {
+    const { data } = await call('GET', `/api/servers/${id}/history?range=${range}`, { session });
+    assert.deepEqual([data.points.length, data.availability], [count, null], range);
+  }
+  const { data } = await call('GET', `/api/servers/${id}/history?range=1y`, { session });
+  assert.match(data.message, /1h, 24h, 7d, 30d/);
+});
+
+test('availability is the share of the time in which the server reported', async () => {
+  const session = await signUp('available');
+  const availability = async (id, range) => (await call('GET', `/api/servers/${id}/history?range=${range}`, { session })).data.availability;
+  const now = Date.now();
+  const near = (value, expected) => assert.ok(Math.abs(value - expected) < 0.01, `${value} instead of ${expected}`);
+
+  // Added ten hours ago, so the time before does not count. Off for four hours.
+  const { id } = await addServer(session, 'half');
+  await createdAt(id, now - 10 * HOUR);
+  await record(id, { from: now - 10 * HOUR, to: now - 7 * HOUR, every: 30_000, cpu: 10 });
+  await record(id, { from: now - 3 * HOUR, to: now, every: 30_000, cpu: 10 });
+  near(await availability(id, '24h'), 0.6);
+  near(await availability(id, '1h'), 1);
+
+  // Stopped reporting two hours ago.
+  const { id: gone } = await addServer(session, 'gone');
+  await createdAt(gone, now - 4 * HOUR);
+  await record(gone, { from: now - 4 * HOUR, to: now - 2 * HOUR, every: 30_000, cpu: 10 });
+  near(await availability(gone, '24h'), 0.5);
+  assert.equal(await availability(gone, '1h'), 0);
+});
+
+test('nobody sees the history of somebody else', async () => {
+  const [owner, stranger] = [await signUp('private'), await signUp('curious')];
+  const { id } = await addServer(owner);
+  assert.equal((await call('GET', `/api/servers/${id}/history`, { session: owner })).status, 200);
+  assert.equal((await call('GET', `/api/servers/${id}/history`, { session: stranger })).status, 404);
+  assert.equal((await call('GET', `/api/servers/${id}/history`)).status, 401);
+});

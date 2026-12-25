@@ -57,7 +57,9 @@ export const linkInput = z.object({ secret });
 
 export const resetPasswordInput = z.object({ secret, password: newPassword });
 
-export const nameInput = z.object({ name: personName });
+export const accountChanges = z
+  .object({ name: personName.optional(), emailAlerts: z.boolean().optional() })
+  .refine(({ name, emailAlerts }) => name !== undefined || emailAlerts !== undefined, 'There is nothing to change.');
 
 export const newPasswordInput = z.object({ currentPassword: password.min(1, 'Enter your current password.'), newPassword });
 
@@ -65,19 +67,49 @@ export const deleteAccountInput = z.object({ confirmation: z.string('Confirm tha
 
 export const scenarioInput = z.object({ cpu: percent, ram: percent, disk: percent, temperature });
 
-const label = (fallback) => z.string().trim().max(40, 'Use at most 40 characters.').default(fallback).transform((value) => value || fallback);
+const serverName = z
+  .string('Give the server a name.')
+  .trim()
+  .min(1, 'Give the server a name.')
+  .max(60, 'A server name can have at most 60 characters.');
+const label = z.string().trim().max(40, 'Use at most 40 characters.');
+const labelOr = (fallback) => label.default(fallback).transform((value) => value || fallback);
 
 export const serverInput = z.object({
-  name: z
-    .string('Give the server a name.')
-    .trim()
-    .min(1, 'Give the server a name.')
-    .max(60, 'A server name can have at most 60 characters.'),
-  role: label('Application'),
-  environment: label('production')
+  name: serverName,
+  role: labelOr('Application'),
+  environment: labelOr('production'),
+  offlineAlerts: z.boolean().default(true)
 });
 
+const LIMIT_RANGE = 'Choose a limit from 20 to 100 percent, or leave it empty for the usual one.';
+const ownLimit = z.int(LIMIT_RANGE).min(20, LIMIT_RANGE).max(100, LIMIT_RANGE).nullable().optional();
+
+export const serverChanges = z
+  .object({
+    name: serverName.optional(),
+    role: label.min(1, 'Enter a role.').optional(),
+    environment: label.min(1, 'Enter an environment.').optional(),
+    cpuLimit: ownLimit,
+    ramLimit: ownLimit,
+    diskLimit: ownLimit,
+    offlineAlerts: z.boolean().optional()
+  })
+  .refine((changes) => Object.values(changes).some((value) => value !== undefined), 'There is nothing to change.');
+
 export const serverId = z.uuid('This server does not exist.').toLowerCase();
+
+export const historyInput = z.object({
+  range: z.enum(['1h', '24h', '7d', '30d'], 'Choose one of these ranges: 1h, 24h, 7d, 30d.').default('24h')
+});
+
+export const alertFilter = z
+  .object({
+    server: serverId.optional(),
+    state: z.enum(['open', 'closed'], 'The state is either "open" or "closed".').optional(),
+    before: z.coerce.number('"before" is the ID of an alert.').int().positive().optional()
+  })
+  .transform(({ server, state, before }) => ({ serverId: server, isOpen: state && state === 'open', before }));
 
 // Returns the cleaned values, or answers the request with what is wrong. With
 // showField, the message also names the field, for callers that are programs.

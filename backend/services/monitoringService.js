@@ -3,13 +3,11 @@ import { config } from '../config/env.js';
 import { findServerByKeyHash, listServers } from '../models/serverModel.js';
 import { cached, forget } from './cache.js';
 import { getRecentReadings } from './recentReadings.js';
-import { assessRisk } from './riskService.js';
+import { assessRisk, averageRecent, ownLimitsOf } from './riskService.js';
 
 // Changes clear these at once. The limit is for the rare case that a change
 // happens in the same instant as a value is being loaded.
 const REMEMBER = 60_000;
-// CPU is averaged over this many readings so a momentary spike is not an alert.
-const CPU_SMOOTHING_POINTS = 6;
 
 // Only the hash of a key is stored. A key is 256 random bits, which nobody can
 // guess, so a fast hash is enough. Passwords are different: people choose them.
@@ -33,8 +31,20 @@ export function findServerByApiKey(key) {
 export const forgetServer = ({ user_id: userId, api_key_hash: keyHash }) => forget(listOf(userId), serverWith(keyHash));
 
 function describeServer(row, readings, now) {
-  const { user_id: _userId, last_seen_at: lastSeenAt, created_at: createdAt, ...details } = row;
-  const base = { ...details, lastSeen: readings.at(-1)?.time ?? lastSeenAt, createdAt };
+  const base = {
+    id: row.id,
+    name: row.name,
+    role: row.role,
+    environment: row.environment,
+    hostname: row.hostname,
+    os: row.os,
+    cpuLimit: row.cpu_limit,
+    ramLimit: row.ram_limit,
+    diskLimit: row.disk_limit,
+    offlineAlerts: row.offline_alerts,
+    lastSeen: readings.at(-1)?.time ?? row.last_seen_at,
+    createdAt: row.created_at
+  };
 
   if (!readings.length) {
     return {
@@ -50,12 +60,11 @@ function describeServer(row, readings, now) {
   }
 
   const { time: _time, ...latest } = readings.at(-1);
-  const recentCpu = readings.slice(-CPU_SMOOTHING_POINTS).map((reading) => reading.cpu);
-  const averageCpu = recentCpu.reduce((sum, value) => sum + value, 0) / recentCpu.length;
   const server = {
     ...base,
     ...latest,
-    ...assessRisk({ ...latest, cpu: averageCpu }),
+    // The CPU jumps around all the time, so its average is judged.
+    ...assessRisk({ ...latest, cpu: averageRecent(readings).cpu }, ownLimitsOf(row)),
     history: readings.map(({ uptimeHours: _uptimeHours, ...reading }) => reading)
   };
 
@@ -91,8 +100,15 @@ function summarize(servers) {
   };
 }
 
+const getServers = (userId) => cached(listOf(userId), REMEMBER, () => listServers(userId));
+
+// Returns undefined for a server that does not exist or belongs to somebody else.
+export async function findOwnServer(userId, serverId) {
+  return (await getServers(userId)).find(({ id }) => id === serverId);
+}
+
 export async function getDashboard(userId) {
-  const rows = await cached(listOf(userId), REMEMBER, () => listServers(userId));
+  const rows = await getServers(userId);
   const readings = await getRecentReadings(rows.map(({ id }) => id));
   const now = Date.now();
   const servers = rows.map((row) => describeServer(row, readings.get(row.id), now));

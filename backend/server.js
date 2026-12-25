@@ -2,10 +2,12 @@ import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { closeDatabase, initializeDatabase } from './config/db.js';
 import { config } from './config/env.js';
+import { deleteAlertsOlderThan } from './models/alertModel.js';
 import { deleteReadingsOlderThan } from './models/serverModel.js';
+import { checkSilentServers, sendAlertEmails } from './services/alertService.js';
 import { closeCache, connectCache, isFirst } from './services/cache.js';
 import { getDemoUser } from './services/demoService.js';
-import { refreshOpenDashboards, startLiveUpdates, stopLiveUpdates } from './services/liveUpdates.js';
+import { announceChange, refreshOpenDashboards, startLiveUpdates, stopLiveUpdates } from './services/liveUpdates.js';
 import { logger } from './services/logger.js';
 
 const SECOND = 1000;
@@ -13,6 +15,7 @@ const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 // Docker stops the process by force after 10 seconds, so finish before that.
 const SHUTDOWN_LIMIT = 8 * SECOND;
+const KEEP_ALERTS_DAYS = 365;
 
 const timers = [];
 function repeat(name, interval, work) {
@@ -49,10 +52,18 @@ if (config.demoLogin) await getDemoUser();
 
 const httpServer = createServer(createApp());
 await startLiveUpdates(httpServer);
-await repeat('delete old readings', HOUR, async () => {
+await repeat('delete old data', HOUR, async () => {
   // With several backends, only the first one each hour does this.
-  if (await isFirst('job:delete-old-readings', HOUR - MINUTE)) await deleteReadingsOlderThan(config.retentionDays);
+  if (!(await isFirst('job:delete-old-data', HOUR - MINUTE))) return;
+  await deleteReadingsOlderThan(config.retentionDays);
+  await deleteAlertsOlderThan(KEEP_ALERTS_DAYS);
 });
+await repeat('look for silent servers', MINUTE, async () => {
+  // While this app was down, no server could report. So give them time to do it.
+  if (process.uptime() < config.offlineAlertAfterSeconds) return;
+  for (const userId of await checkSilentServers()) await announceChange(userId);
+});
+await repeat('send alert emails', 20 * SECOND, sendAlertEmails);
 await repeat('refresh open dashboards', 10 * SECOND, refreshOpenDashboards);
 
 httpServer.listen(config.port, () => logger.info({ port: config.port }, 'Sentinel AI API is running'));

@@ -1,7 +1,7 @@
 import express from 'express';
 import { HOUR, limitRequests, MINUTE } from '../middleware/rateLimit.js';
-import { deleteAccountInput, nameInput, newPasswordInput, parse } from '../schemas.js';
-import { changeName, changePassword, deleteAccount, describeUser, sendVerification, signOutEverywhere } from '../services/accountService.js';
+import { accountChanges, deleteAccountInput, newPasswordInput, parse } from '../schemas.js';
+import { changeAccount, changePassword, deleteAccount, describeUser, sendVerification, signOutEverywhere } from '../services/accountService.js';
 import { endSession, startSession } from '../services/sessionService.js';
 
 // What signed-in users can do with their own account.
@@ -25,8 +25,7 @@ const limitVerificationMails = limitRequests({
 });
 
 accountRouter.patch('/', async (req, res) => {
-  const { name } = parse(nameInput, req.body);
-  res.json({ success: true, user: describeUser(await changeName(req.user, name)) });
+  res.json({ success: true, user: describeUser(await changeAccount(req.user, parse(accountChanges, req.body))) });
 });
 
 // Both of these sign out all other devices, and renew the session of this one.

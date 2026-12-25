@@ -43,7 +43,7 @@ test('readings are stored in time order and scored', async () => {
   assert.equal(data.cause, 'Disk is at 95%');
   assert.equal('api_key_hash' in data, false);
 
-  const alerts = (await call('GET', '/api/alerts', { session })).data;
+  const { alerts } = (await call('GET', '/api/dashboard', { session })).data;
   assert.equal(alerts.length, 1);
 });
 

@@ -38,15 +38,19 @@ function asHtml({ paragraphs, button }) {
   return `<div style="max-width:480px;margin:0 auto;padding:24px;font:16px/1.5 system-ui,sans-serif;color:#1f2937">${text}${link}<p style="margin:32px 0 0;color:#6b7280;font-size:14px">Sentinel AI</p></div>`;
 }
 
-// Sends an email without making the user wait for the mail server. A failure is
-// logged, because by then the user's request has already been answered.
-export function sendMail(to, { subject, ...content }) {
+// Returns whether it worked, and never throws. So a request that causes an email can
+// be answered at once, without waiting for the mail server.
+export async function sendMail(to, { subject, ...content }) {
   if (!transport) {
     if (!isProduction) logger.info({ to, subject, text: asText(content) }, 'Email that would be sent');
-    return Promise.resolve();
+    return isMailAvailable;
   }
-  return transport
-    .sendMail({ from: mail.from, to, subject, text: asText(content), html: asHtml(content) })
-    .then(() => logger.info({ subject }, 'Email sent'))
-    .catch((error) => logger.error({ err: error, subject }, 'Unable to send an email'));
+  try {
+    await transport.sendMail({ from: mail.from, to, subject, text: asText(content), html: asHtml(content) });
+    logger.info({ subject }, 'Email sent');
+    return true;
+  } catch (error) {
+    logger.error({ err: error, subject }, 'Unable to send an email');
+    return false;
+  }
 }

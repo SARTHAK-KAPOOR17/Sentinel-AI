@@ -1,12 +1,14 @@
 import express from 'express';
 import { AppError } from '../middleware/errors.js';
 import { limitRequests, SECOND } from '../middleware/rateLimit.js';
-import { createServer, deleteServer, replaceApiKey, saveReadings } from '../models/serverModel.js';
-import { parse, scenarioInput, serverId, serverInput, telemetryInput } from '../schemas.js';
+import { createServer, deleteServer, replaceApiKey, saveReadings, updateServer } from '../models/serverModel.js';
+import { alertFilter, historyInput, parse, scenarioInput, serverChanges, serverId, serverInput, telemetryInput } from '../schemas.js';
+import { listAlerts, restartAlerts, updateAlerts } from '../services/alertService.js';
+import { getHistory } from '../services/historyService.js';
 import { announceChange } from '../services/liveUpdates.js';
 import { readingsReceived } from '../services/metrics.js';
-import { createApiKey, findServerByApiKey, forgetServer, getDashboard } from '../services/monitoringService.js';
-import { rememberReadings } from '../services/recentReadings.js';
+import { createApiKey, findOwnServer, findServerByApiKey, forgetServer, getDashboard } from '../services/monitoringService.js';
+import { getRecentReadings, rememberReadings } from '../services/recentReadings.js';
 import { assessRisk } from '../services/riskService.js';
 
 const FOREIGN_KEY_VIOLATION = '23503';
@@ -52,6 +54,12 @@ ingestRouter.post('/telemetry', findSender, limitWrongKeys, refuseWrongKeys, lim
   const isRenamed = (host.hostname && host.hostname !== server.hostname) || (host.os && host.os !== server.os);
   if (isRenamed) await forgetServer(server);
   readingsReceived.inc(readings.length);
+  try {
+    await updateAlerts(server, (await getRecentReadings([server.id])).get(server.id));
+  } catch (error) {
+    // The readings are saved. After an error, the agent would send them once more.
+    req.log.error({ err: error }, 'Unable to update the alerts');
+  }
   announceChange(server.user_id);
   res.status(202).json({ success: true, accepted: readings.length });
 });
@@ -87,6 +95,24 @@ dashboardRouter.post('/servers', async (req, res) => {
   res.status(201).json({ success: true, server: { id: server.id, name: server.name }, apiKey });
 });
 
+dashboardRouter.patch('/servers/:id', async (req, res) => {
+  const changes = parse(serverChanges, req.body);
+  const server = await findOwnServer(req.user.id, req.params.id);
+  const changed = server && (await updateServer(req.user.id, server.id, changes));
+  if (!changed) throw serverNotFound();
+  await forgetServer(changed);
+  await restartAlerts(server, changes);
+  announceChange(req.user.id);
+  res.json({ success: true });
+});
+
+dashboardRouter.get('/servers/:id/history', async (req, res) => {
+  const { range } = parse(historyInput, req.query);
+  const server = await findOwnServer(req.user.id, req.params.id);
+  if (!server) throw serverNotFound();
+  res.json(await getHistory(server, range));
+});
+
 dashboardRouter.post('/servers/:id/rotate-key', async (req, res) => {
   const { key: apiKey, keyHash } = createApiKey();
   const before = await replaceApiKey(req.user.id, req.params.id, keyHash);
@@ -105,7 +131,7 @@ dashboardRouter.delete('/servers/:id', async (req, res) => {
 
 dashboardRouter.get('/summary', async (req, res) => res.json((await getDashboard(req.user.id)).summary));
 
-dashboardRouter.get('/alerts', async (req, res) => res.json((await getDashboard(req.user.id)).alerts));
+dashboardRouter.get('/alerts', async (req, res) => res.json(await listAlerts(req.user.id, parse(alertFilter, req.query))));
 
 // Scores hypothetical readings for the what-if panel; nothing is stored.
 dashboardRouter.post('/predict', (req, res) => res.json(assessRisk(parse(scenarioInput, req.body, { showField: true }))));
