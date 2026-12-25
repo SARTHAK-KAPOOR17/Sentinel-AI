@@ -49,7 +49,7 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose.
 docker compose up --build -d
 ```
 
-Open http://localhost:8080. This starts three containers:
+Open http://localhost:8080. This starts four containers:
 
 | Container | Contents |
 | --- | --- |
