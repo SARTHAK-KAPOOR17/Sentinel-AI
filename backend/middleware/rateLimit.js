@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { countUse, forget, uncountUse } from '../services/cache.js';
 import { AppError } from './errors.js';
 

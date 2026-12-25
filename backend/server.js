@@ -66,4 +66,4 @@ await repeat('look for silent servers', MINUTE, async () => {
 await repeat('send alert emails', 20 * SECOND, sendAlertEmails);
 await repeat('refresh open pages', 10 * SECOND, refreshOpenPages);
 
-httpServer.listen(config.port, () => logger.info({ port: config.port }, 'Sentinel AI API is running'));
+httpServer.listen(config.port, () => logger.info({ port: config.port, version: config.version }, 'Sentinel AI is running'));
