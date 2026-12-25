@@ -25,7 +25,7 @@ export const profile = (req, res) => res.json({ success: true, user: req.user })
 export async function signup(req, res) {
   let result;
   try {
-    result = await registerCredentialUser(req.body || {});
+    result = await registerCredentialUser(req.input);
   } catch (error) {
     // Two sign-ups with the same address arrived at the same moment.
     if (error.code === UNIQUE_VIOLATION) throw new AppError(409, 'An account already exists for this email.');
@@ -36,7 +36,7 @@ export async function signup(req, res) {
 }
 
 export async function login(req, res) {
-  const result = await authenticateCredentialUser(req.body || {});
+  const result = await authenticateCredentialUser(req.input);
   if (!result.success) throw new AppError(result.status, result.message);
   sendSignedIn(res, result.user);
 }

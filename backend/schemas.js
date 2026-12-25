@@ -29,6 +29,28 @@ export const telemetryInput = z.object({
   readings: z.array(reading).min(1).max(MAX_READINGS_PER_REQUEST)
 });
 
+// The length is checked first, because the check of the format is slow for a text
+// of a hundred thousand characters. No real address is longer than 254.
+const email = z
+  .string('Enter your email address.')
+  .trim()
+  .toLowerCase()
+  .max(254, 'Enter a valid email address.')
+  .pipe(z.email('Enter a valid email address.'));
+const password = z.string('Enter a password.').max(200, 'Use at most 200 characters for the password.');
+
+export const signUpInput = z.object({
+  name: z
+    .string('Enter your name.')
+    .trim()
+    .min(2, 'Name must be at least 2 characters.')
+    .max(80, 'Use at most 80 characters for the name.'),
+  email,
+  password: password.min(8, 'Password must be at least 8 characters.')
+});
+
+export const signInInput = z.object({ email, password: password.min(1, 'Enter your password.') });
+
 export const scenarioInput = z.object({ cpu: percent, ram: percent, disk: percent, temperature });
 
 const label = (fallback) => z.string().trim().max(40, 'Use at most 40 characters.').default(fallback).transform((value) => value || fallback);
