@@ -1,4 +1,4 @@
-import { SOURCE_URL } from './Footer.jsx';
+import { SOURCE_URL } from '../api.js';
 import { linkClass } from './Button.jsx';
 import CopyBlock from './CopyBlock.jsx';
 

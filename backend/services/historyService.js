@@ -1,5 +1,5 @@
 import { config } from '../config/env.js';
-import { findWorstMinutes, measureSilence, summarizeReadings } from '../models/serverModel.js';
+import { findWorstMinutes, listRecentReadings, measureSilence, summarizeReadings } from '../models/serverModel.js';
 import { cached } from './cache.js';
 import { assessRisk, ownLimitsOf } from './riskService.js';
 
@@ -16,6 +16,16 @@ export const RANGES = {
   '7d': { length: 7 * DAY, step: HOUR, remember: 5 * MINUTE },
   '30d': { length: 30 * DAY, step: 4 * HOUR, remember: 15 * MINUTE }
 };
+
+// The newest readings themselves, about ten minutes, for charts that move along with
+// each new one.
+const LIVE_READINGS = 60;
+function getLiveReadings({ id }) {
+  return cached(`history:${id}:live`, 5 * SECOND, async () => {
+    const readings = await listRecentReadings([id], LIVE_READINGS);
+    return { range: 'live', points: readings.get(id) ?? [] };
+  });
+}
 
 // The share of the period in which the server was reporting, from 0 to 1.
 async function measureAvailability(server, start, now) {
@@ -34,6 +44,7 @@ async function measureAvailability(server, start, now) {
 const startOf = ({ length, step }, now) => Math.ceil(now / step) * step - length;
 
 export function getHistory(server, range) {
+  if (range === 'live') return getLiveReadings(server);
   const { length, step, remember } = RANGES[range];
   return cached(`history:${server.id}:${range}`, remember, async () => {
     const now = Date.now();

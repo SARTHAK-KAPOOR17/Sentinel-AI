@@ -1,39 +1,94 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/atkinson-hyperlegible-next';
 
-/* The first value is for the light theme, the second for the dark one. Only these
-   colours exist. Amber and red are never decoration: they mean that a server needs
-   attention, so a healthy page stays quiet. */
+/* A control room at night: dark blue panels with lit edges. */
 @theme {
-  --color-*: initial;
-  --color-page: light-dark(#f2f6f5, #0f1f22);
-  --color-surface: light-dark(#ffffff, #172b2f);
-  --color-wash: light-dark(#dfe9e8, #213a3f);
-  --color-line: light-dark(#d2dcdb, #2a4045);
-  --color-edge: light-dark(#75898c, #6b8589);
-  --color-ink: light-dark(#11282c, #e6efed);
-  --color-muted: light-dark(#4a6266, #a3b7b9);
-  --color-strip: light-dark(#728d90, #668387);
-  --color-accent: light-dark(#0a5a64, #74c9cf);
-  --color-accent-strong: light-dark(#07444c, #9adde1);
-  --color-on-accent: light-dark(#ffffff, #062327);
+  --color-night: #02050d;
+  --color-page: #050b19;
+  --color-surface: #080f1e;
+  --color-inset: #0d1527;
+  --color-wash: #15233d;
+  --color-line: rgb(56 189 248 / 0.2);
+  --color-edge: #4d6b8f;
+  --color-ink: #f8fafc;
+  --color-muted: #a6b5c8;
+  --color-accent: #67e8f9;
+  --color-good: #34d399;
+  --color-warn: #fbbf24;
+  --color-bad: #f87171;
 
-  --color-warn: light-dark(#b58400, #f5c04a);
-  --color-warn-text: light-dark(#7a5200, #f5c263);
-  --color-warn-band: light-dark(#ffcb61, #eeb040);
-  --color-on-warn: #2c1c00;
-  --color-bad: light-dark(#bd1f2d, #f2605c);
-  --color-bad-text: light-dark(#ad1c29, #ff9086);
-  --color-bad-band: light-dark(#ad1c29, #b32532);
-  --color-on-bad: #ffffff;
+  /* Each measured value has the same colour in every chart. */
+  --color-cpu: #5b9dfc;
+  --color-ram: #2dd4bf;
+  --color-disk: #f97316;
+  --color-other: #a78bfa;
 
-  /* Made for legibility: 0 and O, or 1, l and I, cannot be confused. That matters
-     for server names and keys. */
-  --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --font-sans: system-ui, 'Segoe UI', sans-serif;
+  --font-display: Bahnschrift, 'DIN Alternate', 'Segoe UI', system-ui, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace;
+
+  /* All of these only move, turn, scale or fade, which the graphics card does alone.
+     Nothing on the page is drawn or measured again for them. */
+  --animate-rise: rise 0.7s ease-out both;
+  --animate-float: float 8s ease-in-out infinite;
+  --animate-breathe: breathe 4s ease-in-out infinite;
+  --animate-twinkle: twinkle 2.6s ease-in-out infinite;
+  --animate-turn: spin 9s linear infinite;
+  --animate-glow: glow 4s ease-in-out infinite;
+  --animate-draw: draw 1.1s ease-out both;
 
   /* Shows a note only if something takes long, so that quick pages do not flicker. */
   --animate-late: late 0s 0.5s both;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+  }
+  @keyframes float {
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+  @keyframes breathe {
+    from,
+    to {
+      opacity: 0.5;
+      transform: scale(0.9);
+    }
+    50% {
+      opacity: 0.95;
+      transform: scale(1.05);
+    }
+  }
+  @keyframes twinkle {
+    from,
+    to {
+      opacity: 0.35;
+      transform: scale(0.4);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.4);
+    }
+  }
+  @keyframes glow {
+    from,
+    to {
+      opacity: 0.35;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes draw {
+    from {
+      clip-path: inset(-10px 100% -10px 0);
+    }
+    to {
+      clip-path: inset(-10px 0 -10px 0);
+    }
+  }
   @keyframes late {
     from {
       visibility: hidden;
@@ -43,22 +98,20 @@
 
 @layer base {
   :root {
-    color-scheme: light dark;
+    color-scheme: dark;
     @apply bg-page text-ink;
   }
-  :root[data-theme='light'] {
-    color-scheme: light;
-  }
-  :root[data-theme='dark'] {
-    color-scheme: dark;
+  body {
+    min-height: 100dvh;
+    background: radial-gradient(60rem 34rem at 16% 10rem, rgb(34 211 238 / 0.1), transparent), radial-gradient(60rem 34rem at 86% 14rem, rgb(168 85 247 / 0.09), transparent) no-repeat;
   }
   h1,
   h2,
   h3 {
-    @apply font-semibold tracking-tight text-balance;
+    text-wrap: balance;
   }
   p {
-    @apply text-pretty;
+    text-wrap: pretty;
   }
   button:not(:disabled),
   select {
@@ -68,27 +121,90 @@
     outline: 3px solid var(--color-accent);
     outline-offset: 2px;
   }
-  main:focus-visible {
+  [tabindex='-1']:focus-visible {
     outline: none;
   }
   dialog::backdrop {
-    background: rgb(6 20 23 / 0.6);
+    background: rgb(2 5 13 / 0.78);
   }
 }
 
-/* "Print" also saves a page as a PDF. */
-@media print {
-  @page {
-    margin: 12mm;
+@utility eyebrow {
+  color: #7dd3fc;
+  font-size: 0.86rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+/* The wide, lit capitals over the values of the darker panels. */
+@utility caption {
+  color: #5fb3c9;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+/* The glass card of the pages before signing in. */
+@utility glass {
+  background:
+    radial-gradient(60% 5.5rem at 34% 0, rgb(45 212 191 / 0.5), transparent), radial-gradient(38% 5.5rem at 88% 0, rgb(37 99 235 / 0.55), transparent),
+    repeating-linear-gradient(0deg, rgb(56 189 248 / 0.035) 0 1px, transparent 1px 22px), repeating-linear-gradient(90deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 22px),
+    linear-gradient(145deg, #132130, #111827 60%, #0e1423);
+  box-shadow:
+    0 45px 120px rgb(8 30 79 / 0.45),
+    0 0 60px rgb(34 211 238 / 0.14);
+}
+
+/* The darker panels with light in two of their corners. */
+@utility lit {
+  background: radial-gradient(36rem 20rem at 0 0, rgb(34 211 238 / 0.14), transparent), radial-gradient(36rem 20rem at 100% 100%, rgb(168 85 247 / 0.15), transparent), #030917;
+}
+
+/* The radar in the corner: rings, and a beam with a fading tail. It turns as one picture. */
+@utility radar {
+  background:
+    conic-gradient(rgb(34 211 238 / 0.5), transparent 0.7% 76%, rgb(34 211 238 / 0.08) 86%, rgb(34 211 238 / 0.5)), repeating-radial-gradient(circle, rgb(125 211 252 / 0.2) 0 1px, transparent 1px 74px),
+    radial-gradient(circle, rgb(34 211 238 / 0.14), transparent 68%);
+  mask-image: radial-gradient(closest-side, black 45%, transparent);
+}
+
+/* Panels further down appear while they are scrolled into view. Browsers that do not
+   know this simply show them. */
+@utility reveal {
+  @supports (animation-timeline: view()) {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0 entry min(16rem, 100%);
   }
-  :root,
-  :root[data-theme] {
-    color-scheme: light;
-    background: none;
-    font-size: 11px;
-    print-color-adjust: exact;
+}
+
+/* One row after the other lights up, as if the checks were running. */
+@utility checking {
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid rgb(34 211 238 / 0.45);
+    border-radius: inherit;
+    background: rgb(34 211 238 / 0.09);
+    opacity: 0;
+    animation: checking calc(var(--rows) * 1.6s) calc(var(--row) * 1.6s) linear infinite;
   }
-  section {
-    break-inside: avoid;
+}
+@keyframes checking {
+  2%,
+  14% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

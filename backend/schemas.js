@@ -98,8 +98,13 @@ export const serverChanges = z
 export const serverId = z.uuid('This server does not exist.').toLowerCase();
 
 export const historyInput = z.object({
-  range: z.enum(['1h', '24h', '7d', '30d'], 'Choose one of these ranges: 1h, 24h, 7d, 30d.').default('24h')
+  range: z.enum(['live', '1h', '24h', '7d', '30d'], 'Choose one of these ranges: live, 1h, 24h, 7d, 30d.').default('24h')
 });
+
+const EXTRA_RANGE = 'Choose a number from 0 to 100.';
+const extra = z.coerce.number(EXTRA_RANGE).min(0, EXTRA_RANGE).max(100, EXTRA_RANGE).default(0);
+
+export const extraLoadInput = z.object({ cpu: extra, ram: extra });
 
 export const alertFilter = z
   .object({

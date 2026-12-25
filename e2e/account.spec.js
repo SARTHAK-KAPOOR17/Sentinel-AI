@@ -1,19 +1,19 @@
-import { addServer, expect, LAST_MINUTE, linkIn, PASSWORD, readKey, readMail, sendReadings, signIn, signUp, test, title } from './helpers.js';
+import { addServer, chosenServer, expect, LAST_MINUTE, linkIn, PASSWORD, readKey, readMail, sendReadings, signIn, signUp, test, title } from './helpers.js';
 
 test('a user connects a machine, and gets an email when it needs attention', async ({ page }) => {
   const email = await signUp(page);
   await page.goto(linkIn(await readMail(email, 'Confirm your email address')));
-  await expect(title(page)).toHaveText('Your email address is confirmed.');
+  await expect(title(page)).toHaveText('Your email address is confirmed');
 
   const key = await addServer(page, 'build-01');
   await sendReadings(key, {});
   // From here on, the page changes without being loaded again.
-  await expect(title(page)).toHaveText('build-01 is connected.');
+  await expect(title(page)).toHaveText('build-01 is connected');
   await page.getByRole('link', { name: 'See its readings' }).click();
-  await expect(page.getByText('Fine. All resources are below their limits.')).toBeVisible();
+  await expect(chosenServer(page)).toContainText('All resources are below their warning limits.');
 
   await sendReadings(key, { cpu: 99 }, LAST_MINUTE);
-  await expect(page.getByText(/^CPU is at 9\d/)).toBeVisible();
+  await expect(chosenServer(page)).toContainText(/CPU is at 9\d/);
   await expect(page).toHaveTitle('build-01: Critical | Sentinel AI');
   await expect(page.getByRole('link', { name: 'Alerts 1 open' })).toBeVisible();
   await expect(page.locator('link[rel=icon]')).toHaveAttribute('href', '/icon-alert.svg');
@@ -21,17 +21,19 @@ test('a user connects a machine, and gets an email when it needs attention', asy
   const mail = await readMail(email, 'build-01');
   expect(mail).toContain('CPU');
   await sendReadings(key, { cpu: 12 }, LAST_MINUTE);
-  await expect(page.getByText('Fine. All resources are below their limits.')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Alerts' }).getByRole('listitem')).toContainText('Resolved');
+  await expect(chosenServer(page)).toContainText('All resources are below their warning limits.');
+  await page.getByRole('link', { name: 'All alerts of the last year' }).click();
+  await expect(title(page)).toHaveText('No open alerts');
+  await expect(page.getByRole('region', { name: 'Alerts' }).getByRole('listitem')).toContainText('resolved');
 
   // The link in the email also works for someone who has to sign in first.
-  await page.goto('/account');
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await expect(title(page)).toHaveText('Know when a server needs you.');
+  await expect(title(page)).toHaveText('Welcome back');
   await page.goto(linkIn(mail));
   await expect(page.getByText('Sign in to see this page.')).toBeVisible();
   await signIn(page, email, PASSWORD);
-  await expect(title(page)).toHaveText('build-01');
+  await expect(chosenServer(page)).toContainText('build-01');
+  await expect(page).toHaveURL(/\/servers\//);
 });
 
 test('a server can be changed, get a new key, and be deleted', async ({ page }) => {
@@ -40,7 +42,7 @@ test('a server can be changed, get a new key, and be deleted', async ({ page }) 
   await sendReadings(key, { cpu: 55 }, LAST_MINUTE);
   await page.getByRole('link', { name: 'See its readings' }).click();
 
-  const change = page.getByRole('button', { name: 'Change' });
+  const change = page.getByRole('button', { name: 'Change settings' });
   await change.press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('Name')).toBeFocused();
@@ -52,11 +54,11 @@ test('a server can be changed, get a new key, and be deleted', async ({ page }) 
   await dialog.getByLabel('Name').fill('new-name');
   await dialog.getByLabel('CPU').fill('50');
   await dialog.getByRole('button', { name: 'Save changes' }).click();
-  await expect(title(page)).toHaveText('new-name');
+  await expect(chosenServer(page)).toContainText('new-name');
   await expect(page.getByText('Warning from 35%, critical from 50%')).toBeVisible();
-  await expect(page.getByText('CPU is at 55%.')).toBeVisible();
+  await expect(chosenServer(page)).toContainText('CPU is at 55%.');
 
-  await page.getByRole('button', { name: 'Get a new key' }).click();
+  await page.getByRole('button', { name: 'Replace API key' }).click();
   await dialog.getByRole('button', { name: 'Get a new key' }).click();
   await expect(dialog.locator('pre').first()).toBeVisible();
   const newKey = await readKey(page);
@@ -65,17 +67,17 @@ test('a server can be changed, get a new key, and be deleted', async ({ page }) 
   await expect(sendReadings(key, {})).rejects.toThrow();
   await dialog.getByRole('button', { name: 'Done' }).click();
 
-  await page.getByRole('button', { name: 'Delete this server' }).click();
+  await page.getByRole('button', { name: 'Delete server' }).click();
   await dialog.getByRole('button', { name: 'Keep it' }).click();
-  await expect(title(page)).toHaveText('new-name');
-  await page.getByRole('button', { name: 'Delete this server' }).click();
+  await expect(chosenServer(page)).toContainText('new-name');
+  await page.getByRole('button', { name: 'Delete server' }).click();
   await dialog.getByRole('button', { name: 'Delete the server' }).click();
-  await expect(title(page)).toHaveText('No servers yet.');
+  await expect(title(page)).toHaveText('No servers yet');
 });
 
 test('a user changes the name and password, and deletes the account', async ({ page }) => {
   const email = await signUp(page);
-  await page.getByRole('link', { name: 'Your account' }).click();
+  await page.getByRole('link', { name: 'Account' }).click();
   await page.getByLabel('Name').fill('Priya Sharma');
   await page.getByRole('button', { name: 'Save the name' }).click();
   await expect(title(page)).toHaveText('Priya Sharma');
@@ -92,7 +94,7 @@ test('a user changes the name and password, and deletes the account', async ({ p
   await signIn(page, email, PASSWORD);
   await expect(page.getByRole('alert')).toBeVisible();
   await signIn(page, email, 'another-password');
-  await expect(title(page)).toHaveText('No servers yet.');
+  await expect(title(page)).toHaveText('No servers yet');
 
   await page.goto('/account');
   await page.getByRole('button', { name: 'Delete the account' }).click();
@@ -115,7 +117,7 @@ test('a forgotten password is replaced, which signs out all other devices at onc
   await elsewhere.goto(link);
   await elsewhere.getByLabel('New password').fill('a-new-password');
   await elsewhere.getByRole('button', { name: 'Save and sign in' }).click();
-  await expect(title(elsewhere)).toHaveText('No servers yet.');
+  await expect(title(elsewhere)).toHaveText('No servers yet');
 
   // Without anybody touching it, the first page notices that its session has ended.
   await expect(page.getByText('Sign in to see this page.')).toBeVisible();

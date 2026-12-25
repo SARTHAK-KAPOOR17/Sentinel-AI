@@ -1,6 +1,7 @@
+import { Link } from 'react-router';
+import { SOURCE_URL } from '../api.js';
 import { linkClass } from '../components/Button.jsx';
-import { SOURCE_URL } from '../components/Footer.jsx';
-import Page from '../components/Page.jsx';
+import Card from '../components/Card.jsx';
 
 const SECTIONS = [
   {
@@ -44,23 +45,22 @@ const SECTIONS = [
 
 export default function Privacy() {
   return (
-    <Page tab="Privacy" title="Privacy" text="What this site knows about you, and what happens with it. Last changed on 25 December 2026.">
-      <div className="max-w-2xl space-y-8">
-        {SECTIONS.map(({ title, points }) => (
-          <section key={title}>
-            <h2 className="text-xl">{title}</h2>
-            <ul className="mt-2 list-disc space-y-1.5 pl-5 marker:text-muted">
-              {points.map((point) => <li key={point}>{point}</li>)}
-            </ul>
-          </section>
-        ))}
-        <section>
-          <h2 className="text-xl">Questions</h2>
-          <p className="mt-2">
-            <a href={`${SOURCE_URL}/issues`} className={linkClass}>Open an issue on GitHub</a>. Issues are public, so leave out your email address and other personal details.
-          </p>
+    <Card isWide title="Privacy" text="What this site knows about you, and what happens with it. Last changed on 25 December 2026.">
+      {SECTIONS.map(({ title, points }) => (
+        <section key={title}>
+          <h2 className="text-xl font-semibold">{title}</h2>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-slate-200 marker:text-cyan-300">
+            {points.map((point) => <li key={point}>{point}</li>)}
+          </ul>
         </section>
-      </div>
-    </Page>
+      ))}
+      <section>
+        <h2 className="text-xl font-semibold">Questions</h2>
+        <p className="mt-2 text-slate-200">
+          <a href={`${SOURCE_URL}/issues`} className={linkClass}>Open an issue on GitHub</a>. Issues are public, so leave out your email address and other personal details.
+        </p>
+      </section>
+      <p className="text-center"><Link to="/" className={linkClass}>Back to the start</Link></p>
+    </Card>
   );
 }

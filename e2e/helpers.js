@@ -20,6 +20,9 @@ export const test = base.extend({
 });
 
 export const title = (page) => page.getByRole('heading', { level: 1 });
+// The parts of the dashboard that show the chosen server, and all servers.
+export const chosenServer = (page) => page.getByRole('region', { name: 'Selected server' });
+export const fleet = (page) => page.getByRole('region', { name: 'Server fleet' });
 
 let count = 0;
 export async function signUp(page) {
@@ -30,7 +33,7 @@ export async function signUp(page) {
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(title(page)).toHaveText('No servers yet.');
+  await expect(title(page)).toHaveText('No servers yet');
   return email;
 }
 
@@ -42,8 +45,8 @@ export async function signIn(page, email, password) {
 
 export async function openDemo(page) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Open the live demo' }).click();
-  await expect(title(page)).toHaveText('db-01 needs attention.');
+  await page.getByRole('button', { name: 'View the live demo' }).click();
+  await expect(chosenServer(page)).toContainText('db-01');
 }
 
 // Reports like the agent of a machine. A server is judged by the average of its last

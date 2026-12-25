@@ -5,22 +5,22 @@ import Button, { linkClass } from '../components/Button.jsx';
 import Dialog from '../components/Dialog.jsx';
 import { Checkbox, Field, FormError, onSubmit } from '../components/Form.jsx';
 import Page from '../components/Page.jsx';
+import Panel from '../components/Panel.jsx';
 import { formatDate } from '../lib/format.js';
-import { leave, setUser, signOut, useAction, useOptions, useUser } from '../queries.js';
+import { leave, setUser, useAction, useOptions, useSignedInUser } from '../queries.js';
 
 function Section({ title, text, children }) {
   return (
-    <section className="grid gap-x-12 gap-y-5 border-t border-line py-8 md:grid-cols-[18rem_1fr]">
-      <div>
-        <h2 className="text-xl">{title}</h2>
-        {text ? <p className="mt-1 text-muted">{text}</p> : null}
+    <Panel title={title} className="animate-rise">
+      <div className="max-w-md space-y-4">
+        {text ? <p className="text-muted">{text}</p> : null}
+        {children}
       </div>
-      <div className="max-w-md space-y-4">{children}</div>
-    </section>
+    </Panel>
   );
 }
 
-const Done = ({ children }) => <p role="status" className="font-semibold">{children}</p>;
+const Done = ({ children }) => <p role="status" className="font-semibold text-good">{children}</p>;
 
 function Profile({ user }) {
   const save = useAction(api.changeAccount, setUser);
@@ -29,7 +29,7 @@ function Profile({ user }) {
       <form onSubmit={onSubmit(save.mutate)} className="space-y-4">
         <Field label="Name" name="name" defaultValue={user.name} autoComplete="name" minLength={2} maxLength={80} required />
         <FormError error={save.error} />
-        <Button type="submit" isBusy={save.isPending}>Save the name</Button>
+        <Button type="submit" look="panel" isBusy={save.isPending}>Save the name</Button>
         {save.isSuccess ? <Done>Saved.</Done> : null}
       </form>
     </Section>
@@ -52,7 +52,7 @@ function AlertEmails({ user }) {
       ) : (
         <>
           <p>Confirm your email address first. You got an email with a link when you created your account.</p>
-          {verify.isSuccess ? <Done>A new link is on its way.</Done> : <Button onClick={() => verify.mutate()} isBusy={verify.isPending}>Send a new link</Button>}
+          {verify.isSuccess ? <Done>A new link is on its way.</Done> : <Button look="panel" onClick={() => verify.mutate()} isBusy={verify.isPending}>Send a new link</Button>}
         </>
       )}
       <FormError error={save.error ?? verify.error} />
@@ -72,7 +72,7 @@ function Password() {
         <Field label="Current password" name="currentPassword" type="password" autoComplete="current-password" required />
         <Field label="New password" name="newPassword" type="password" autoComplete="new-password" minLength={8} hint="At least 8 characters." required />
         <FormError error={change.error} />
-        <Button type="submit" isBusy={change.isPending}>Change the password</Button>
+        <Button type="submit" look="panel" isBusy={change.isPending}>Change the password</Button>
         {change.isSuccess ? <Done>Your password is changed.</Done> : null}
       </form>
     </Section>
@@ -84,7 +84,7 @@ function OtherDevices() {
   return (
     <Section title="Other devices" text="For example, if you forgot to sign out somewhere.">
       <FormError error={end.error} />
-      {end.isSuccess ? <Done>You are signed out everywhere except here.</Done> : <Button onClick={() => end.mutate()} isBusy={end.isPending}>Sign out everywhere else</Button>}
+      {end.isSuccess ? <Done>You are signed out everywhere except here.</Done> : <Button look="panel" onClick={() => end.mutate()} isBusy={end.isPending}>Sign out everywhere else</Button>}
     </Section>
   );
 }
@@ -128,18 +128,20 @@ function DemoAccount() {
 }
 
 export default function Account() {
-  const { data: user } = useUser();
+  const user = useSignedInUser();
   const { email } = useOptions();
   if (user.role === 'demo') return <DemoAccount />;
   const providers = [user.signsInWith.google && 'Google', user.signsInWith.github && 'GitHub'].filter(Boolean).join(' and ');
   return (
-    <Page tab="Account" title={user.name} text={`${user.email}${providers ? `, signed in with ${providers}` : ''}`} actions={<Button onClick={signOut}>Sign out</Button>}>
-      <Profile user={user} />
-      {email ? <AlertEmails user={user} /> : null}
-      {user.signsInWith.password ? <Password /> : null}
-      <OtherDevices />
-      <DeleteAccount user={user} />
-      <p className="border-t border-line pt-8 text-muted">What is stored about you, and for how long, is on the <Link to="/privacy" className={linkClass}>privacy page</Link>.</p>
+    <Page tab="Account" title={user.name} text={`${user.email}${providers ? `, signed in with ${providers}` : ''}`}>
+      <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-2">
+        <Profile user={user} />
+        {email ? <AlertEmails user={user} /> : null}
+        {user.signsInWith.password ? <Password /> : null}
+        <OtherDevices />
+        <DeleteAccount user={user} />
+      </div>
+      <p className="text-center text-muted">What is stored about you, and for how long, is on the <Link to="/privacy" className={linkClass}>privacy page</Link>.</p>
     </Page>
   );
 }

@@ -1,3 +1,5 @@
+export const SOURCE_URL = 'https://github.com/SARTHAK-KAPOOR17/Sentinel-AI';
+
 // Every request that the pages send. The session is a cookie, so the browser takes
 // care of it.
 export class ApiError extends Error {
@@ -44,6 +46,7 @@ export const deleteAccount = (input) => send('DELETE', '/api/account', input);
 export const getServers = () => get('/api/servers');
 export const getActivity = () => get('/api/activity');
 export const getHistory = (id, range) => get(`/api/servers/${id}/history?range=${range}`);
+export const getWhatIf = (id, extra) => get(`/api/servers/${id}/what-if?${new URLSearchParams(extra)}`);
 export const addServer = async (input) => {
   const { server, apiKey } = await send('POST', '/api/servers', input);
   return { ...server, apiKey };

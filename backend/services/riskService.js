@@ -5,7 +5,7 @@ export const RESOURCES = {
   cpu: { label: 'CPU', unit: '%', warning: 75, critical: 90, advice: 'Find the busiest process, then reduce its load or add capacity.' },
   ram: { label: 'Memory', unit: '%', warning: 80, critical: 92, advice: 'Check for a memory leak and restart or resize the heaviest process.' },
   disk: { label: 'Disk', unit: '%', warning: 80, critical: 92, advice: 'Delete old logs and unused files, or extend the volume.' },
-  temperature: { label: 'Temperature', unit: ' C', warning: 75, critical: 88, advice: 'Check the cooling and airflow, and reduce sustained load.' }
+  temperature: { label: 'Temperature', unit: ' °C', warning: 75, critical: 88, advice: 'Check the cooling and airflow, and reduce sustained load.' }
 };
 
 const WARNING_SCORE = 60;
@@ -53,13 +53,20 @@ export function assessRisk(metrics, ownLimits = {}) {
   const top = factors[0];
   const score = top?.score ?? 0;
   const status = score >= CRITICAL_SCORE ? 'Critical' : score >= WARNING_SCORE ? 'Warning' : 'Healthy';
-  const risk = Math.round(score);
+  // Rounded down, so that 60 and 85 appear only when a limit is really reached.
+  const risk = Math.floor(score);
 
   return {
     risk,
     status,
     cause: status === 'Healthy' ? 'All resources are below their warning limits' : `${top.label} is at ${top.value}`,
     recommendation: status === 'Healthy' ? 'No action needed.' : RESOURCES[top.key].advice,
-    factors: factors.map((factor) => ({ ...factor, score: Math.round(factor.score) }))
+    factors: factors.map((factor) => ({ ...factor, score: Math.floor(factor.score) }))
   };
+}
+
+// How the risk would change if a server had more to do. "extra" is in percentage points.
+export function assessExtraLoad({ factors, cpuLimit, ramLimit, diskLimit }, extra) {
+  const load = factors.map(({ key, reading }) => [key, extra[key] ? Math.min(100, reading + extra[key]) : reading]);
+  return assessRisk(Object.fromEntries(load), { cpu: cpuLimit, ram: ramLimit, disk: diskLimit });
 }

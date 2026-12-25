@@ -5,12 +5,20 @@ import { queryClient, setUser } from './queries.js';
 
 const describeAlerts = ({ alerts }) => alerts.map(({ id, message }) => `${id} ${message}`).join();
 
+// The live charts show as many readings as the backend sends for them.
+const LIVE_READINGS = 60;
+function addReading(history, { lastSeen: time, cpu, ram, disk, temperature, network, latency }) {
+  if (!history || history.points.at(-1)?.time >= time) return history;
+  return { ...history, points: [...history.points, { time, cpu, ram, disk, temperature, network, latency }].slice(-LIVE_READINGS) };
+}
+
 // Puts one changed server into the list. When its alerts changed, the lists of past
 // alerts are loaded again too.
 function updateServer(server) {
   const before = queryClient.getQueryData(['servers'])?.find(({ id }) => id === server.id);
   if (!before) return;
   queryClient.setQueryData(['servers'], (servers) => servers.map((old) => (old.id === server.id ? server : old)));
+  queryClient.setQueryData(['history', server.id, 'live'], (history) => addReading(history, server));
   if (describeAlerts(before) !== describeAlerts(server)) queryClient.invalidateQueries({ queryKey: ['alerts'] });
 }
 

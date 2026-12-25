@@ -38,7 +38,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 ## 3. Check it
 
-1. Open your address and choose **Open the live demo**. You should see *Cloud server* with live readings.
+1. Open your address and choose **View the live demo**. You should see *Cloud server* with live readings.
 2. Create your own account. Its servers are private and never appear in the demo.
 
 Run the commands below in the `Sentinel-AI` folder on the server.

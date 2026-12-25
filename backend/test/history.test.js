@@ -55,6 +55,21 @@ test('each range has its own steps', async () => {
   assert.match(data.message, /1h, 24h, 7d, 30d/);
 });
 
+test('the live range has the newest readings themselves, oldest first', async () => {
+  const session = await signUp('live');
+  const { id } = await addServer(session);
+  const read = async () => (await call('GET', `/api/servers/${id}/history?range=live`, { session })).data;
+  assert.deepEqual(await read(), { range: 'live', points: [] });
+
+  const { id: busy } = await addServer(session, 'busy');
+  const now = Date.now();
+  await record(busy, { from: now - 20 * MINUTE, to: now, every: 10_000, cpu: 30 });
+  const { data } = await call('GET', `/api/servers/${busy}/history?range=live`, { session });
+  assert.equal(data.points.length, 60);
+  assert.deepEqual([data.points[0].time, data.points.at(-1).time], [new Date(now - 590_000).toISOString(), new Date(now).toISOString()]);
+  assert.equal(data.points[0].cpu, 30);
+});
+
 test('availability is the share of the time in which the server reported', async () => {
   const session = await signUp('available');
   const availability = async (id, range) => (await call('GET', `/api/servers/${id}/history?range=${range}`, { session })).data.availability;

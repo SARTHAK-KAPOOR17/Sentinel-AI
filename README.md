@@ -6,24 +6,25 @@
 
 Sentinel AI watches your machines, and tells you in plain words whether they are fine, or what is wrong and what to do. A small Python agent on each machine reports its CPU, memory, disk, network and temperature. The backend stores the readings in PostgreSQL, scores each machine's risk, opens alerts, and brings every change to the open pages at once.
 
-**[See it live](https://sentinel-sarthak.malaysiawest.cloudapp.azure.com)** and choose *Open the live demo*. It shows the server it runs on, and needs no account.
+**[See it live](https://sentinel-sarthak.malaysiawest.cloudapp.azure.com)** and choose *View the live demo*. It shows the server it runs on, and needs no account.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.webp">
-  <img alt="Overview of three sample servers. A red band says that db-01 needs attention because its memory is at 95.7%, and what to do. Below are the present values of each server and its last 24 hours." src="docs/images/overview-light.webp">
-</picture>
+![The dashboard with three sample servers. At the top, it says that db-01 needs attention because of its memory, and what to do. Below are the numbers of all servers, then the health and the present values of db-01.](docs/images/dashboard.webp)
 
 ## Features
 
 - **One sentence for all servers.** It says whether everything is fine. If not, it names the most urgent problem and what to do.
 - **Alerts that reach you.** One opens when the average of a minute crosses a limit, or when a machine falls silent. Serious ones are emailed, at most once an hour for the same problem, and once more when it is over.
-- **History** of an hour, a day, a week or a month: averages, peaks, breaks and availability, as charts, as a table or as a PDF.
+- **Live charts** that move with each new reading, and the history of an hour, a day, a week or a month: averages, peaks, breaks and availability, also as a table.
+- **What-if test.** It works out how a server's risk score would change with more load, without touching the server.
+- **Reports** about a server, as a PDF or as text.
 - **Limits of your own** for each server, for example for a machine that always runs hot.
 - **Survives outages.** The agent keeps up to an hour of readings while the backend is unreachable, then sends them.
 - **One API key per server.** Only a hash is stored, and keys can be replaced or revoked at any time.
 - **Private accounts** with email and password, Google or GitHub. Forgotten passwords can be replaced by email, and other devices signed out.
-- **Works for everyone:** with the keyboard, with a screen reader, on a phone, in light and dark. Automatic tests check this on every page.
+- **Works for everyone:** with the keyboard, with a screen reader and on a phone. The animations stop for people whose system asks for less motion. Automatic tests check this on every page.
 - **Public demo.** An optional read-only demo lets visitors look around without an account.
+
+![Charts of the last 24 hours of a sample server: its use of CPU, memory and disk, network traffic, temperature and latency. The charts stop where the server did not report. A box beside the pointer shows the values of one moment.](docs/images/history.webp)
 
 ## Architecture
 
@@ -155,10 +156,7 @@ Windows does not show its temperature sensors to the agent, so this value is mis
 
 ## Risk score
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/server-dark.webp">
-  <img alt="Page of the sample server db-01: its present values with their limits, and charts of the last 24 hours. The memory chart rises slowly, then crosses the warning limit." src="docs/images/server-light.webp">
-</picture>
+![Four panels about the sample server db-01: the check of each resource with its points, the risk score with the CPU use of the last minutes, a digital twin with rings for CPU, memory and disk, and a glowing globe that is yellow because the risk is elevated.](docs/images/risk.webp)
 
 The score is a set of rules, not a trained model. Each resource scores 60 at its warning limit and 85 at its critical one. The server gets the score of the resource that is closest to trouble.
 
@@ -203,7 +201,8 @@ The pages sign in through `/auth/signup` or `/auth/login`. Both set a session co
 | `GET`, `POST` | `/api/servers` | All servers with their present state and open alerts, or add one and receive its API key |
 | `GET` | `/api/activity` | The last 24 hours of all servers in one small answer |
 | `GET`, `PATCH`, `DELETE` | `/api/servers/:id` | Read, change or delete one server |
-| `GET` | `/api/servers/:id/history?range=24h` | Averages and peaks over `1h`, `24h`, `7d` or `30d`, and the availability |
+| `GET` | `/api/servers/:id/history?range=24h` | Averages and peaks over `1h`, `24h`, `7d` or `30d`, and the availability. `live` returns the newest readings themselves |
+| `GET` | `/api/servers/:id/what-if?cpu=20&ram=10` | The risk score with this much more load. Nothing is stored |
 | `POST` | `/api/servers/:id/rotate-key` | Replace the API key |
 | `GET` | `/api/alerts` | Alerts, newest first. Filter with `server`, `state=open` or `closed`, and continue with `before` |
 
