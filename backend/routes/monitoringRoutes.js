@@ -1,98 +1,84 @@
 import express from 'express';
+import { AppError } from '../middleware/errors.js';
 import { createServer, deleteServer, findServerByKeyHash, replaceApiKey, saveReadings } from '../models/serverModel.js';
-import {
-  createApiKey,
-  getDashboard,
-  hashApiKey,
-  parseIngestBody,
-  parseScenario,
-  parseServerInput
-} from '../services/monitoringService.js';
+import { parse, scenarioInput, serverId, serverInput, telemetryInput } from '../schemas.js';
+import { sendDashboard } from '../services/liveUpdates.js';
+import { readingsReceived } from '../services/metrics.js';
+import { createApiKey, getDashboard, hashApiKey } from '../services/monitoringService.js';
 import { assessRisk } from '../services/riskService.js';
 
-const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MIN_INGEST_INTERVAL_MS = 1000;
-
-// Express 4 does not catch rejected promises from handlers.
-const handle = (handler) => (req, res, next) => handler(req, res, next).catch(next);
-const fail = (res, status, message) => res.status(status).json({ success: false, message });
+const serverNotFound = () => new AppError(404, 'This server does not exist.');
 
 // Called by agents, authenticated with a server's API key.
-export function createIngestRouter(onChange) {
-  const router = express.Router();
-  const lastIngestAt = new Map();
+export const ingestRouter = express.Router();
+const lastIngestAt = new Map();
 
-  router.post('/telemetry', handle(async (req, res) => {
-    const [scheme, apiKey] = (req.headers.authorization || '').split(' ');
-    const server = scheme === 'Bearer' && apiKey ? await findServerByKeyHash(hashApiKey(apiKey)) : null;
-    if (!server) return fail(res, 401, 'Invalid API key');
+ingestRouter.post('/telemetry', async (req, res) => {
+  const [scheme, apiKey] = (req.headers.authorization || '').split(' ');
+  const server = scheme === 'Bearer' && apiKey ? await findServerByKeyHash(hashApiKey(apiKey)) : null;
+  if (!server) throw new AppError(401, 'Invalid API key');
 
-    const now = Date.now();
-    if (now - (lastIngestAt.get(server.id) || 0) < MIN_INGEST_INTERVAL_MS) {
-      return fail(res, 429, 'Send at most one request per second');
-    }
-    lastIngestAt.set(server.id, now);
+  const now = Date.now();
+  if (now - (lastIngestAt.get(server.id) || 0) < MIN_INGEST_INTERVAL_MS) {
+    throw new AppError(429, 'Send at most one request per second');
+  }
+  lastIngestAt.set(server.id, now);
 
-    const { host, readings, error } = parseIngestBody(req.body);
-    if (error) return fail(res, 400, error);
-
-    await saveReadings(server.id, host, readings);
-    onChange(server.user_id);
-    return res.status(202).json({ success: true, accepted: readings.length });
-  }));
-
-  return router;
-}
+  const { host, readings } = parse(telemetryInput, req.body, { showField: true });
+  await saveReadings(server.id, host, readings);
+  readingsReceived.inc(readings.length);
+  sendDashboard(server.user_id);
+  res.status(202).json({ success: true, accepted: readings.length });
+});
 
 // Called by the dashboard. The caller's identity is already verified, and every
 // query is limited to servers that this user owns.
-export function createDashboardRouter(onChange) {
-  const router = express.Router();
+export const dashboardRouter = express.Router();
 
-  router.param('id', (_req, res, next, id) => (UUID_PATTERN.test(id) ? next() : fail(res, 404, 'Server not found')));
+dashboardRouter.param('id', (req, _res, next, id) => {
+  if (!serverId.safeParse(id).success) return next(serverNotFound());
+  req.params.id = id.toLowerCase();
+  return next();
+});
 
-  router.get('/dashboard', handle(async (req, res) => res.json(await getDashboard(req.user.id))));
+dashboardRouter.get('/me', (req, res) => res.json({ success: true, user: req.user }));
 
-  router.get('/servers', handle(async (req, res) => res.json((await getDashboard(req.user.id)).servers)));
+dashboardRouter.get('/dashboard', async (req, res) => res.json(await getDashboard(req.user.id)));
 
-  router.get('/servers/:id', handle(async (req, res) => {
-    const { servers } = await getDashboard(req.user.id);
-    const server = servers.find((item) => item.id === req.params.id.toLowerCase());
-    return server ? res.json(server) : fail(res, 404, 'Server not found');
-  }));
+dashboardRouter.get('/servers', async (req, res) => res.json((await getDashboard(req.user.id)).servers));
 
-  router.post('/servers', handle(async (req, res) => {
-    const input = parseServerInput(req.body);
-    if (input.error) return fail(res, 400, input.error);
+dashboardRouter.get('/servers/:id', async (req, res) => {
+  const { servers } = await getDashboard(req.user.id);
+  const server = servers.find(({ id }) => id === req.params.id);
+  if (!server) throw serverNotFound();
+  res.json(server);
+});
 
-    const apiKey = createApiKey();
-    const server = await createServer({ ...input, userId: req.user.id, apiKeyHash: hashApiKey(apiKey) });
-    onChange(req.user.id);
-    // The only time the key is ever returned.
-    return res.status(201).json({ success: true, server: { id: server.id, name: server.name }, apiKey });
-  }));
+dashboardRouter.post('/servers', async (req, res) => {
+  const input = parse(serverInput, req.body);
+  const apiKey = createApiKey();
+  const { id, name } = await createServer({ ...input, userId: req.user.id, apiKeyHash: hashApiKey(apiKey) });
+  sendDashboard(req.user.id);
+  // The only time the key is ever returned.
+  res.status(201).json({ success: true, server: { id, name }, apiKey });
+});
 
-  router.post('/servers/:id/rotate-key', handle(async (req, res) => {
-    const apiKey = createApiKey();
-    const found = await replaceApiKey(req.user.id, req.params.id, hashApiKey(apiKey));
-    return found ? res.json({ success: true, apiKey }) : fail(res, 404, 'Server not found');
-  }));
+dashboardRouter.post('/servers/:id/rotate-key', async (req, res) => {
+  const apiKey = createApiKey();
+  if (!(await replaceApiKey(req.user.id, req.params.id, hashApiKey(apiKey)))) throw serverNotFound();
+  res.json({ success: true, apiKey });
+});
 
-  router.delete('/servers/:id', handle(async (req, res) => {
-    if (!(await deleteServer(req.user.id, req.params.id))) return fail(res, 404, 'Server not found');
-    onChange(req.user.id);
-    return res.json({ success: true });
-  }));
+dashboardRouter.delete('/servers/:id', async (req, res) => {
+  if (!(await deleteServer(req.user.id, req.params.id))) throw serverNotFound();
+  sendDashboard(req.user.id);
+  res.json({ success: true });
+});
 
-  router.get('/summary', handle(async (req, res) => res.json((await getDashboard(req.user.id)).summary)));
+dashboardRouter.get('/summary', async (req, res) => res.json((await getDashboard(req.user.id)).summary));
 
-  router.get('/alerts', handle(async (req, res) => res.json((await getDashboard(req.user.id)).alerts)));
+dashboardRouter.get('/alerts', async (req, res) => res.json((await getDashboard(req.user.id)).alerts));
 
-  // Scores hypothetical metrics for the what-if panel; nothing is stored.
-  router.post('/predict', (req, res) => {
-    const { parsed, error } = parseScenario(req.body);
-    return error ? fail(res, 400, error) : res.json(assessRisk(parsed));
-  });
-
-  return router;
-}
+// Scores hypothetical readings for the what-if panel; nothing is stored.
+dashboardRouter.post('/predict', (req, res) => res.json(assessRisk(parse(scenarioInput, req.body, { showField: true }))));

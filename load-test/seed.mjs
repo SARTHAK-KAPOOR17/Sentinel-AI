@@ -9,8 +9,6 @@ import { createApiKey, hashApiKey } from './services/monitoringService.js';
 
 const [users, serversPerUser, readingsPerServer] = process.argv.slice(2).map(Number);
 
-// Keep standard output to the result alone, so that run.mjs can read it.
-console.log = console.error;
 await initializeDatabase();
 
 const people = [];

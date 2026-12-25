@@ -1,124 +1,98 @@
-import dotenv from 'dotenv';
-import { mkdirSync } from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-dotenv.config({ quiet: true });
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { config } from './env.js';
+import { migrate } from './migrate.js';
+import { logger } from '../services/logger.js';
+import { queryDuration } from '../services/metrics.js';
 
 // With DATABASE_URL or DB_HOST set we use that PostgreSQL server. Without them,
 // local development uses PGlite: real PostgreSQL embedded in the Node process,
 // saved on disk, so nothing extra has to be installed.
-const DEFAULT_DATA_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.data', 'postgres');
+const DEFAULT_DATA_DIR = fileURLToPath(new URL('../.data/postgres', import.meta.url));
 
-let client = null;
+let database = null;
+// The connection of the transaction that the current request is in, if any.
+const openTransaction = new AsyncLocalStorage();
 
-const SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS users (
-    id SERIAL PRIMARY KEY,
-    name TEXT NOT NULL,
-    email TEXT UNIQUE NOT NULL,
-    password TEXT,
-    google_id TEXT UNIQUE,
-    github_id TEXT UNIQUE,
-    provider TEXT,
-    picture TEXT,
-    role TEXT NOT NULL DEFAULT 'viewer',
-    is_verified BOOLEAN NOT NULL DEFAULT false,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-  )`,
-  'CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique_idx ON users (LOWER(email))',
-  `CREATE TABLE IF NOT EXISTS servers (
-    id UUID PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    role TEXT NOT NULL,
-    environment TEXT NOT NULL,
-    api_key_hash TEXT UNIQUE NOT NULL,
-    hostname TEXT,
-    os TEXT,
-    last_seen_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-  )`,
-  'CREATE INDEX IF NOT EXISTS servers_user_idx ON servers (user_id)',
-  // Nullable metrics are ones a machine may be unable to report.
-  `CREATE TABLE IF NOT EXISTS telemetry (
-    id BIGSERIAL PRIMARY KEY,
-    server_id UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
-    recorded_at TIMESTAMPTZ NOT NULL,
-    cpu DOUBLE PRECISION NOT NULL,
-    ram DOUBLE PRECISION NOT NULL,
-    disk DOUBLE PRECISION NOT NULL,
-    temperature DOUBLE PRECISION,
-    network DOUBLE PRECISION,
-    latency DOUBLE PRECISION,
-    processes INTEGER,
-    uptime_hours DOUBLE PRECISION
-  )`,
-  'CREATE INDEX IF NOT EXISTS telemetry_server_time_idx ON telemetry (server_id, recorded_at DESC)',
-  'CREATE INDEX IF NOT EXISTS telemetry_time_idx ON telemetry (recorded_at)'
-];
-
-async function connectToPostgres() {
+async function connectToPostgres({ url, host, port, name, user, password, ssl }) {
   const { default: pg } = await import('pg');
-  const options = process.env.DATABASE_URL
-    ? { connectionString: process.env.DATABASE_URL }
-    : {
-        host: process.env.DB_HOST,
-        port: Number(process.env.DB_PORT || 5432),
-        database: process.env.DB_NAME || 'sentinel_ai',
-        user: process.env.DB_USER || 'postgres',
-        password: process.env.DB_PASSWORD || undefined
-      };
-
-  if (process.env.DB_SSL === 'true') {
-    options.ssl = true;
-  }
-
-  const pool = new pg.Pool({ ...options, max: 10, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000 });
+  const pool = new pg.Pool({
+    ...(url ? { connectionString: url } : { host, port, database: name, user, password }),
+    ...(ssl ? { ssl: true } : {}),
+    max: 10,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+    // A query that hangs must not hold its connection forever.
+    statement_timeout: 20_000
+  });
   // An idle connection dropping must not crash the process; the pool reconnects.
-  pool.on('error', (error) => console.error('PostgreSQL connection error:', error.message));
-  return { query: (sql, params) => pool.query(sql, params), close: () => pool.end(), label: 'PostgreSQL server' };
+  pool.on('error', (error) => logger.error({ err: error }, 'A database connection dropped'));
+
+  return {
+    label: 'PostgreSQL server',
+    query: (sql, params) => pool.query(sql, params),
+    close: () => pool.end(),
+    async transaction(work) {
+      const connection = await pool.connect();
+      try {
+        await connection.query('BEGIN');
+        const result = await work({ query: (sql, params) => connection.query(sql, params), run: (sql) => connection.query(sql) });
+        await connection.query('COMMIT');
+        return result;
+      } catch (error) {
+        await connection.query('ROLLBACK').catch(() => {});
+        throw error;
+      } finally {
+        connection.release();
+      }
+    }
+  };
 }
 
-async function openEmbeddedPostgres(dataDir) {
+async function openEmbeddedPostgres(directory) {
   const { PGlite } = await import('@electric-sql/pglite');
-  if (!dataDir.startsWith('memory://')) {
-    mkdirSync(dataDir, { recursive: true });
-  }
-  const database = await PGlite.create(dataDir);
+  if (!directory.startsWith('memory://')) mkdirSync(directory, { recursive: true });
+  const embedded = await PGlite.create(directory);
   return {
-    query: (sql, params) => database.query(sql, params),
-    close: () => database.close(),
-    label: `embedded PostgreSQL (${dataDir})`
+    label: `embedded PostgreSQL (${directory})`,
+    query: (sql, params) => embedded.query(sql, params),
+    close: () => embedded.close(),
+    transaction: (work) =>
+      embedded.transaction((connection) =>
+        work({ query: (sql, params) => connection.query(sql, params), run: (sql) => connection.exec(sql) })
+      )
   };
 }
 
 export async function initializeDatabase() {
-  if (process.env.DATABASE_URL || process.env.DB_HOST) {
-    client = await connectToPostgres();
-  } else if (process.env.NODE_ENV === 'production') {
-    throw new Error('Set DATABASE_URL or DB_HOST: production needs a PostgreSQL server.');
-  } else {
-    client = await openEmbeddedPostgres(process.env.PGLITE_DIR || DEFAULT_DATA_DIR);
-  }
-
-  for (const statement of SCHEMA) {
-    await client.query(statement);
-  }
-  console.log(`Database ready: ${client.label}`);
+  const { url, host, embeddedDir } = config.database;
+  database = url || host ? await connectToPostgres(config.database) : await openEmbeddedPostgres(embeddedDir || DEFAULT_DATA_DIR);
+  await database.transaction(migrate);
+  logger.info({ database: database.label }, 'Database ready');
 }
 
 export async function closeDatabase() {
-  await client?.close();
-  client = null;
+  await database?.close();
+  database = null;
 }
 
+// Inside transaction(), every query automatically uses that transaction.
 export async function query(sql, params) {
-  if (!client) {
-    throw new Error('Database is not initialized');
+  if (!database) throw new Error('Database is not initialized');
+  const stopTimer = queryDuration.startTimer();
+  try {
+    return await (openTransaction.getStore() || database).query(sql, params);
+  } finally {
+    stopTimer();
   }
-  return client.query(sql, params);
 }
 
-export default { query };
+// Runs the work completely or not at all. Called inside another transaction, it
+// becomes part of that one.
+export function transaction(work) {
+  if (openTransaction.getStore()) return work();
+  return database.transaction((connection) => openTransaction.run(connection, work));
+}
+
+export default { query, transaction };

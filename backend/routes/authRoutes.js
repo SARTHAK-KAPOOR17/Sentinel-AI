@@ -1,5 +1,6 @@
 import express from 'express';
 import passport from 'passport';
+import { config } from '../config/env.js';
 import { isGithubOAuthConfigured, isGoogleOAuthConfigured } from '../config/passport.js';
 import {
   demoLogin,
@@ -16,8 +17,7 @@ import {
 import { authenticate } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
-const frontendOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:5173';
-const frontendLoginUrl = `${frontendOrigin}/`;
+const frontendLoginUrl = `${config.frontendOrigin}/`;
 
 function oauthCallback(provider) {
   return (req, res, next) => {

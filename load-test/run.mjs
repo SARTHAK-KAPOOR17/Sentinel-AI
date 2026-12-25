@@ -53,7 +53,7 @@ try {
   const readings = (servers * READINGS_PER_SERVER).toLocaleString('en');
   console.log(`Adding ${USERS} users, ${servers} servers and ${readings} readings...`);
   const people = compose(
-    ['exec', '-T', 'backend', 'node', '--input-type=module', '-', `${USERS}`, `${SERVERS_PER_USER}`, `${READINGS_PER_SERVER}`],
+    ['exec', '-T', '--env', 'LOG_LEVEL=silent', 'backend', 'node', '--input-type=module', '-', `${USERS}`, `${SERVERS_PER_USER}`, `${READINGS_PER_SERVER}`],
     readFileSync(pathTo('seed.mjs'))
   );
 

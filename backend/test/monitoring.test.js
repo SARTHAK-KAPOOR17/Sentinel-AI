@@ -1,65 +1,20 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { PASSWORD, READING, pause, startBackend } from './helpers.js';
 
-// Runs the real server against a throwaway in-memory PostgreSQL.
-const BACKEND_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 5099;
-const BASE = `http://localhost:${PORT}`;
-const READING = { ageSeconds: 0, cpu: 20, ram: 50, disk: 40 };
 let backend;
-
-async function call(method, url, { token, body } = {}) {
-  const response = await fetch(`${BASE}${url}`, {
-    method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body)
-  });
-  return { status: response.status, data: await response.json() };
-}
-
-async function signUp(name) {
-  const { data } = await call('POST', '/auth/signup', {
-    body: { name, email: `${name}@example.test`, password: 'test-password-1' }
-  });
-  return data.token;
-}
-
-async function addServer(token, name = 'web-1') {
-  const { status, data } = await call('POST', '/api/servers', { token, body: { name } });
-  assert.equal(status, 201);
-  return { id: data.server.id, apiKey: data.apiKey };
-}
-
-const ingest = (apiKey, readings) => call('POST', '/ingest/telemetry', {
-  token: apiKey,
-  body: { host: { hostname: 'test-host', os: 'TestOS' }, readings }
-});
+let call;
+let signUp;
+let addServer;
+let ingest;
 
 before(async () => {
-  backend = spawn(process.execPath, ['server.js'], {
-    cwd: BACKEND_DIR,
-    env: {
-      ...process.env,
-      PORT: String(PORT),
-      NODE_ENV: 'test',
-      DATABASE_URL: '',
-      DB_HOST: '',
-      PGLITE_DIR: 'memory://',
-      DEMO_LOGIN: 'true',
-      OFFLINE_AFTER_SECONDS: '2'
-    },
-    stdio: ['ignore', 'pipe', 'inherit']
-  });
-  await new Promise((resolve, reject) => {
-    backend.stdout.on('data', (chunk) => String(chunk).includes('API running') && resolve());
-    backend.on('exit', () => reject(new Error('Backend stopped during startup')));
-  });
+  backend = await startBackend({ DEMO_LOGIN: 'true', OFFLINE_AFTER_SECONDS: '2' });
+  ({ call, signUp, addServer, sendReadings: ingest } = backend);
+  const { getDemoUser } = await import('../services/demoService.js');
+  await getDemoUser();
 });
-
-after(() => backend.kill());
+after(() => backend.stop());
 
 test('a new account has no servers, only real ones appear', async () => {
   const token = await signUp('empty');
@@ -106,7 +61,7 @@ test('a silent server goes offline without a score', async () => {
   const { id, apiKey } = await addServer(token);
   await ingest(apiKey, [READING]);
   assert.equal((await call('GET', `/api/servers/${id}`, { token })).data.status, 'Healthy');
-  await new Promise((resolve) => setTimeout(resolve, 3200));
+  await pause(3200);
   const { data } = await call('GET', `/api/servers/${id}`, { token });
   assert.equal(data.status, 'Offline');
   assert.equal(data.risk, null);
@@ -122,7 +77,7 @@ test('ingestion rejects bad keys, bad data and floods', async () => {
   assert.equal((await ingest(apiKey, [READING])).status, 429);
 
   for (const bad of [{ cpu: 101 }, { cpu: '20' }, { ram: null }, { processes: 1.5 }, { ageSeconds: -5 }]) {
-    await new Promise((resolve) => setTimeout(resolve, 1050));
+    await pause(1050);
     assert.equal((await ingest(apiKey, [{ ...READING, ...bad }])).status, 400, JSON.stringify(bad));
   }
 });
@@ -163,7 +118,7 @@ test('a demo visitor can look but not change anything', async () => {
   for (const [method, url] of [['POST', '/api/servers'], ['POST', `/api/servers/${id}/rotate-key`], ['DELETE', `/api/servers/${id}`]]) {
     assert.equal((await call(method, url, { token, body: { name: 'web-1' } })).status, 403);
   }
-  const takeover = { name: 'Taker', email: 'demo@sentinel.local', password: 'test-password-1' };
+  const takeover = { name: 'Taker', email: 'demo@sentinel.local', password: PASSWORD };
   assert.equal((await call('POST', '/auth/signup', { body: takeover })).status, 409);
   assert.equal((await call('POST', '/auth/login', { body: takeover })).status, 401);
 });

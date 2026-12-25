@@ -1,30 +1,15 @@
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
+import { after, test } from 'node:test';
+import { startBackend } from './helpers.js';
 
-// Not production on purpose: these rules must hold in every environment.
-Object.assign(process.env, {
-  NODE_ENV: 'development',
-  DATABASE_URL: '',
-  DB_HOST: '',
-  PGLITE_DIR: 'memory://',
-  FRONTEND_ORIGIN: 'http://dashboard.test',
-  GOOGLE_CLIENT_ID: '',
-  GOOGLE_CLIENT_SECRET: '',
-  GITHUB_CLIENT_ID: 'test-id',
-  GITHUB_CLIENT_SECRET: 'test-secret'
-});
-
-const { closeDatabase, initializeDatabase } = await import('../config/db.js');
+const backend = await startBackend({ GITHUB_CLIENT_ID: 'test-id', GITHUB_CLIENT_SECRET: 'test-secret' });
 const { authenticateCredentialUser, findOrCreateGithubUser, findOrCreateGoogleUser, registerCredentialUser } =
   await import('../services/authService.js');
 const { findUserByEmail } = await import('../models/userModel.js');
 const { findServerByKeyHash } = await import('../models/serverModel.js');
 const { addDemoServer, getDemoUser } = await import('../services/demoService.js');
 const { hashApiKey } = await import('../services/monitoringService.js');
-const { default: express } = await import('express');
-const { default: session } = await import('express-session');
 const { default: passport } = await import('passport');
-const { default: authRoutes } = await import('../routes/authRoutes.js');
 
 const PASSWORD = 'owner-password-1';
 const ATTACKER_PASSWORD = 'attacker-password-1';
@@ -33,8 +18,7 @@ const signIn = (email, password = PASSWORD) => authenticateCredentialUser({ emai
 const google = (email, googleId) => findOrCreateGoogleUser({ googleId, name: 'G', email, picture: null, isVerified: true });
 const github = (email, githubId) => findOrCreateGithubUser({ githubId, name: 'H', email, picture: null, isVerified: true });
 
-before(initializeDatabase);
-after(closeDatabase);
+after(() => backend.stop());
 
 test('a wrong password is refused and changes nothing', async () => {
   await signUp('wrong@example.test');
@@ -81,21 +65,14 @@ test('adding a demo server again replaces its key', async () => {
 });
 
 test('the demo is off unless it is switched on', async () => {
-  let response;
-  const res = { status: (code) => ({ json: (body) => { response = { code, ...body }; } }) };
-  const { demoLogin } = await import('../controllers/authController.js');
-  delete process.env.DEMO_LOGIN;
-  await demoLogin({}, res);
-  assert.equal(response.code, 404);
-  assert.equal(response.token, undefined);
+  const { status, data } = await backend.call('POST', '/auth/demo');
+  assert.equal(status, 404);
+  assert.equal(data.token, undefined);
 });
 
 test('the sign-in page is told only about sign-in methods that are set up', async () => {
-  let body;
-  const { options } = await import('../controllers/authController.js');
-  delete process.env.DEMO_LOGIN;
-  options({}, { json: (value) => { body = value; } });
-  assert.deepEqual(body, { success: true, demo: false, google: false, github: true });
+  const { data } = await backend.call('GET', '/auth/options');
+  assert.deepEqual(data, { success: true, demo: false, google: false, github: true });
 });
 
 test('the GitHub callback signs in new users and refuses an email already in use', async () => {
@@ -106,26 +83,15 @@ test('the GitHub callback signs in new users and refuses an email already in use
   strategy._oauth2.getOAuthAccessToken = (_code, _params, done) => done(null, 'token', null, {});
   strategy.userProfile = (_token, done) => done(null, profile);
 
-  const app = express();
-  app.use(session({ secret: 'test', resave: false, saveUninitialized: false }));
-  app.use(passport.initialize(), passport.session());
-  app.use('/auth', authRoutes);
-  const server = app.listen(0);
   const callback = async (id, email) => {
     profile = { id, username: id, emails: [{ value: email }] };
-    const url = `http://localhost:${server.address().port}/auth/github/callback?code=x`;
-    const response = await fetch(url, { redirect: 'manual' });
-    return { location: response.headers.get('location'), cookies: response.headers.getSetCookie().join() };
+    const { headers } = await backend.call('GET', '/auth/github/callback?code=x');
+    return { location: headers.get('location'), cookies: headers.getSetCookie().join() };
   };
 
-  try {
-    const refused = await callback('h-10', 'taken@example.test');
-    assert.equal(refused.location, 'http://dashboard.test/?error=email_in_use');
-    assert.doesNotMatch(refused.cookies, /sentinel_auth_token/);
-    const accepted = await callback('h-11', 'new@example.test');
-    assert.match(accepted.location, /^http:\/\/dashboard\.test\/dashboard\?login=github&token=/);
-  } finally {
-    server.close();
-    server.closeAllConnections();
-  }
+  const refused = await callback('h-10', 'taken@example.test');
+  assert.equal(refused.location, 'http://dashboard.test/?error=email_in_use');
+  assert.doesNotMatch(refused.cookies, /sentinel_auth_token/);
+  const accepted = await callback('h-11', 'new@example.test');
+  assert.match(accepted.location, /^http:\/\/dashboard\.test\/dashboard\?login=github&token=/);
 });

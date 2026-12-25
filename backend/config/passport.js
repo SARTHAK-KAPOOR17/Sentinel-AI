@@ -1,32 +1,16 @@
-import dotenv from 'dotenv';
 import passport from 'passport';
 import { Strategy as GitHubStrategy } from 'passport-github2';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
+import { config } from './env.js';
 import { findOrCreateGithubUser, findOrCreateGoogleUser, findUserById } from '../services/authService.js';
 
-dotenv.config({ quiet: true });
-
-export const isGoogleOAuthConfigured = Boolean(
-  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
-);
-
-export const isGithubOAuthConfigured = Boolean(
-  process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET
-);
-
-export const oauthCallbackUrls = {
-  google: process.env.GOOGLE_CALLBACK_URL || 'http://localhost:5001/auth/google/callback',
-  github: process.env.GITHUB_CALLBACK_URL || 'http://localhost:5001/auth/github/callback'
-};
+export const isGoogleOAuthConfigured = Boolean(config.google);
+export const isGithubOAuthConfigured = Boolean(config.github);
 
 if (isGoogleOAuthConfigured) {
   passport.use(
     new GoogleStrategy(
-      {
-        clientID: process.env.GOOGLE_CLIENT_ID,
-        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        callbackURL: oauthCallbackUrls.google
-      },
+      config.google,
       async (_accessToken, _refreshToken, profile, done) => {
         try {
           const email = profile.emails?.[0]?.value?.toLowerCase();
@@ -54,11 +38,7 @@ if (isGoogleOAuthConfigured) {
 if (isGithubOAuthConfigured) {
   passport.use(
     new GitHubStrategy(
-      {
-        clientID: process.env.GITHUB_CLIENT_ID,
-        clientSecret: process.env.GITHUB_CLIENT_SECRET,
-        callbackURL: oauthCallbackUrls.github
-      },
+      config.github,
       async (_accessToken, _refreshToken, profile, done) => {
         try {
           const primaryEmail = profile.emails?.find((item) => item.primary)?.value || profile.emails?.[0]?.value;

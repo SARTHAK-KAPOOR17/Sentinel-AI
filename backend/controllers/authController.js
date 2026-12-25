@@ -1,3 +1,4 @@
+import { config } from '../config/env.js';
 import { isGithubOAuthConfigured, isGoogleOAuthConfigured } from '../config/passport.js';
 import { AUTH_TOKEN_COOKIE, createAuthToken, getAuthCookieOptions, getClearAuthCookieOptions } from '../services/jwtService.js';
 import {
@@ -7,8 +8,9 @@ import {
   registerCredentialUser
 } from '../services/authService.js';
 import { getDemoUser, isDemoEnabled } from '../services/demoService.js';
+import { logger } from '../services/logger.js';
 
-const frontendOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:5173';
+const { frontendOrigin } = config;
 const frontendLoginUrl = `${frontendOrigin}/`;
 
 export async function logout(req, res) {
@@ -102,7 +104,7 @@ export async function demoLogin(_req, res) {
   try {
     return sendTokenResponse(res, await getDemoUser());
   } catch (error) {
-    console.error('Unable to open the demo:', error.message);
+    logger.error({ err: error }, 'Unable to open the demo');
     return res.status(500).json({ success: false, message: 'Unable to open the demo.' });
   }
 }
@@ -123,10 +125,10 @@ export function finishOAuthLogin(req, res, provider) {
 }
 
 export async function developmentOAuthFallback(req, res, provider, error) {
-  const enabled = process.env.NODE_ENV !== 'production' && process.env.OAUTH_DEMO_FALLBACK !== 'false';
+  const enabled = !config.isProduction && process.env.OAUTH_DEMO_FALLBACK !== 'false';
 
   if (!enabled) {
-    console.error(error);
+    logger.error({ err: error, provider }, 'Sign-in failed');
     return res.redirect(`${frontendLoginUrl}?error=${provider}_auth`);
   }
 
@@ -154,7 +156,7 @@ export async function developmentOAuthFallback(req, res, provider, error) {
 
   return req.login(fallbackUser, (loginError) => {
     if (loginError) {
-      console.error(loginError);
+      logger.error({ err: loginError, provider }, 'Sign-in failed');
       return res.redirect(`${frontendLoginUrl}?error=${provider}_auth`);
     }
 

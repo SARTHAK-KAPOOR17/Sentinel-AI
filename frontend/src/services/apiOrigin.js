@@ -1,4 +1,3 @@
-// In development the backend runs on its own port. A production build uses the
-// address it was opened from, unless VITE_API_ORIGIN names a separate backend.
-export const API_ORIGIN =
-  import.meta.env.VITE_API_ORIGIN || (import.meta.env.DEV ? 'http://localhost:5001' : window.location.origin);
+// The pages and the API share one address. In development, Vite passes API
+// requests on to the backend.
+export const API_ORIGIN = window.location.origin;
