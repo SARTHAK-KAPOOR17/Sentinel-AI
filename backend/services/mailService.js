@@ -33,9 +33,9 @@ function asText({ paragraphs, button }) {
 function asHtml({ paragraphs, button }) {
   const text = paragraphs.map((paragraph) => `<p style="margin:0 0 16px">${escapeHtml(paragraph)}</p>`).join('');
   const link = button
-    ? `<p style="margin:24px 0"><a href="${escapeHtml(button.url)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#1d4ed8;color:#ffffff;text-decoration:none;font-weight:600">${escapeHtml(button.label)}</a></p>`
+    ? `<p style="margin:24px 0"><a href="${escapeHtml(button.url)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#0a5a64;color:#ffffff;text-decoration:none;font-weight:600">${escapeHtml(button.label)}</a></p>`
     : '';
-  return `<div style="max-width:480px;margin:0 auto;padding:24px;font:16px/1.5 system-ui,sans-serif;color:#1f2937">${text}${link}<p style="margin:32px 0 0;color:#6b7280;font-size:14px">Sentinel AI</p></div>`;
+  return `<div style="max-width:480px;margin:0 auto;padding:24px;font:16px/1.5 system-ui,sans-serif;color:#11282c">${text}${link}<p style="margin:32px 0 0;color:#4a6266;font-size:14px">Sentinel AI</p></div>`;
 }
 
 // Returns whether it worked, and never throws. So a request that causes an email can

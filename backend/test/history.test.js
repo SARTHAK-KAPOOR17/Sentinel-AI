@@ -77,6 +77,26 @@ test('availability is the share of the time in which the server reported', async
   assert.equal(await availability(gone, '1h'), 0);
 });
 
+test('the strips of the last 24 hours show the worst minute of each step', async () => {
+  const session = await signUp('stripes');
+  const [{ id }, { id: idle }] = [await addServer(session, 'busy'), await addServer(session, 'idle')];
+  const lastStep = Math.floor(Date.now() / (10 * MINUTE)) * 10 * MINUTE;
+  const start = lastStep - HOUR;
+  // Ten minutes with one bad minute, then ten with a single bad reading.
+  await record(id, { from: start, to: start + 10 * MINUTE - 1, every: 10_000, cpu: 20 });
+  await query('UPDATE telemetry SET cpu = 96 WHERE server_id = $1 AND recorded_at >= $2 AND recorded_at < $3', [id, new Date(start + 3 * MINUTE), new Date(start + 4 * MINUTE)]);
+  await record(id, { from: start + 10 * MINUTE, to: start + 20 * MINUTE - 1, every: 10_000, cpu: 20 });
+  await query('UPDATE telemetry SET cpu = 80 WHERE server_id = $1 AND recorded_at = $2', [id, new Date(start + 15 * MINUTE)]);
+
+  const { data } = await call('GET', '/api/activity', { session });
+  const index = (start - new Date(data.start).getTime()) / (data.stepSeconds * 1000);
+  const { cpu, level } = data.servers[id];
+  assert.deepEqual([cpu.length, level.length], [144, 144]);
+  assert.deepEqual(cpu.slice(index - 1, index + 3), [null, 96, 30, null]);
+  assert.deepEqual(level.slice(index - 1, index + 3), [null, 2, 0, null]);
+  assert.ok(data.servers[idle].cpu.every((value) => value === null));
+});
+
 test('nobody sees the history of somebody else', async () => {
   const [owner, stranger] = [await signUp('private'), await signUp('curious')];
   const { id } = await addServer(owner);

@@ -72,7 +72,7 @@ test('a session is a cookie that scripts cannot read, and nothing else reveals i
   assert.equal((await whoIs(session)).email, 'cookie@example.test');
   assert.equal(await whoIs(`${session}x`), null);
   assert.equal(await whoIs(''), null);
-  assert.equal((await call('GET', '/api/dashboard')).status, 401);
+  assert.equal((await call('GET', '/api/servers')).status, 401);
   assert.equal(sessionOf(await call('POST', '/auth/logout', { session })), 'sentinel_session=');
 });
 
@@ -116,7 +116,7 @@ test('a new password ends all other sessions, and their open dashboards', async 
   const session = await signUp('mover');
   const elsewhere = sessionOf(await signIn('mover@example.test'));
   const dashboard = backend.watch(elsewhere);
-  await until(() => dashboard.updates.length);
+  await until(dashboard.countUpdates);
 
   const change = (body) => call('POST', '/api/account/password', { session, body });
   assert.equal((await change({ currentPassword: 'not-the-password', newPassword: 'new-password-1' })).status, 403);

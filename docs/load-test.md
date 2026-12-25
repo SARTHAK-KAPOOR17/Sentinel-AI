@@ -7,12 +7,12 @@ npm install
 npm run load-test
 ```
 
-It takes about three minutes. The test builds its own copy of the app from the current code and removes it afterwards, so your data is not touched.
+It takes about two minutes. The test builds its own copy of the app from the current code and removes it afterwards, so your data is not touched.
 
 ## What it measures
 
 - **Data:** 100 accounts, 300 servers and 864,000 readings, which is 8 hours of history for every server. All of it is made up.
-- **Users:** 100 connections, each signed in as a different user. Each one asks for its own dashboard again as soon as the last one arrives, for three rounds of 20 seconds.
+- **Users:** 100 connections, each signed in as a different user. Each one opens the overview of its own servers again and again, for three rounds of 20 seconds. That takes three requests: the servers with their present state, their last 24 hours, and the newest alerts.
 - **Servers:** meanwhile, all 300 send a reading every 10 seconds, like the real agent.
 - **Correctness:** before and after the load, every user must get exactly their own servers.
 
@@ -22,23 +22,33 @@ The requests pass through the same nginx, Node.js, Redis and PostgreSQL containe
 
 Measured on December 25, 2026 on a laptop (Intel Core i5-12450H) that ran both the app and the test:
 
-| Round | Dashboards per second | Median | 99% within | Failed |
-| --- | --- | --- | --- | --- |
-| 1 | 1,396 | 69 ms | 102 ms | 0 of 27,918 |
-| 2 | 1,432 | 66 ms | 101 ms | 0 of 28,642 |
-| 3 | 1,433 | 65 ms | 108 ms | 0 of 28,650 |
+| Round | Requests per second | Median | 99% within | Failed | Overviews per second |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2,812 | 34 ms | 54 ms | 0 of 56,230 | 937 |
+| 2 | 2,864 | 33 ms | 56 ms | 0 of 57,264 | 955 |
+| 3 | 2,876 | 33 ms | 57 ms | 0 of 57,510 | 959 |
 
-All 1,950 new readings were accepted too.
+All 2,160 new readings were accepted too. PostgreSQL had to answer 3,785 queries in the whole test, most of them to save these readings.
 
 This is the most the app can answer, because these users never pause. The result also depends on what else the computer is doing.
 
-The slowest requests take about 0.5 seconds. They are each user's first one, when all 100 arrive in the same instant.
-
 ## What it changed
+
+### One request still went to the database
+
+Everything that people see often comes from Redis. But when the overview got its own request for the newest alerts, the test counted 58,992 database queries, about one for every overview that was opened. The list was read from PostgreSQL each time. Now it is kept in Redis until an alert opens, changes or closes:
+
+| | Before | After |
+| --- | --- | --- |
+| Database queries in the whole test | 58,992 | 3,785 |
+| Requests per second | 2,377 | 2,864 |
+| 99% within | 67 ms | 56 ms |
+
+A [backend test](../backend/test/cache.test.js) now makes sure that an overview is opened again without a single query.
 
 ### Redis takes the load off the database
 
-Every dashboard used to need two database queries, although most of its data had not changed. Now the backend keeps users, server lists and each server's newest 60 readings in Redis, and a new reading is added there right after it is saved. Both versions were tested on the same day, one after the other. The table shows the middle one of three rounds:
+Before Redis, every dashboard needed two database queries, although most of its data had not changed. Since then, the backend keeps users, server lists and each server's newest readings in Redis, and adds a new reading there right after it is saved. This was measured when a dashboard was still one large request. Both versions were tested on the same day, one after the other. The table shows the middle one of three rounds:
 
 | | Without Redis | With Redis |
 | --- | --- | --- |

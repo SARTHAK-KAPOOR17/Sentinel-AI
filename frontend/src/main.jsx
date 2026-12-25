@@ -1,16 +1,30 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
-import App from './App';
-import { AuthProvider } from './context/AuthContext';
+import App from './App.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
+import { queryClient } from './queries.js';
 import './styles.css';
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </BrowserRouter>
-  </React.StrictMode>
+// After an update of the site, a tab that is still open asks for files that are gone.
+// Loading the page again gets the new version. Not twice in a minute, because then
+// something else is wrong.
+window.addEventListener('vite:preloadError', () => {
+  const last = Number(sessionStorage.getItem('reloadedAt'));
+  if (Date.now() - last < 60_000) return;
+  sessionStorage.setItem('reloadedAt', Date.now());
+  window.location.reload();
+});
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </QueryClientProvider>
+    </ErrorBoundary>
+  </StrictMode>
 );

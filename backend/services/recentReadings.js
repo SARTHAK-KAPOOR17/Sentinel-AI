@@ -1,9 +1,9 @@
 import { listRecentReadings } from '../models/serverModel.js';
 import { appendToList, readLists, writeList } from './cache.js';
 
-// The newest readings of each server, which every live dashboard shows. They stay
-// in the cache, so that showing a dashboard does not read the database at all.
-export const RECENT_READINGS = 60;
+// The newest readings of each server, from which its current state is worked out.
+// They stay in the cache, so that an open page does not read the database at all.
+export const RECENT_READINGS = 12;
 const KEEP = { length: RECENT_READINGS, period: 60 * 60 * 1000 };
 const keyFor = (serverId) => `recent:${serverId}`;
 

@@ -2,14 +2,23 @@ import express from 'express';
 import { AppError } from '../middleware/errors.js';
 import { limitRequests, SECOND } from '../middleware/rateLimit.js';
 import { createServer, deleteServer, replaceApiKey, saveReadings, updateServer } from '../models/serverModel.js';
-import { alertFilter, historyInput, parse, scenarioInput, serverChanges, serverId, serverInput, telemetryInput } from '../schemas.js';
+import { alertFilter, historyInput, parse, serverChanges, serverId, serverInput, telemetryInput } from '../schemas.js';
 import { listAlerts, restartAlerts, updateAlerts } from '../services/alertService.js';
-import { getHistory } from '../services/historyService.js';
+import { cached } from '../services/cache.js';
+import { getDemoUser, isDemoEnabled } from '../services/demoService.js';
+import { getActivity, getHistory } from '../services/historyService.js';
 import { announceChange } from '../services/liveUpdates.js';
 import { readingsReceived } from '../services/metrics.js';
-import { createApiKey, findOwnServer, findServerByApiKey, forgetServer, getDashboard } from '../services/monitoringService.js';
+import {
+  createApiKey,
+  findOwnServer,
+  findServerByApiKey,
+  forgetServer,
+  getServer,
+  getServers,
+  listOwnServers
+} from '../services/monitoringService.js';
 import { getRecentReadings, rememberReadings } from '../services/recentReadings.js';
-import { assessRisk } from '../services/riskService.js';
 
 const FOREIGN_KEY_VIOLATION = '23503';
 const serverNotFound = () => new AppError(404, 'This server does not exist.');
@@ -60,12 +69,19 @@ ingestRouter.post('/telemetry', findSender, limitWrongKeys, refuseWrongKeys, lim
     // The readings are saved. After an error, the agent would send them once more.
     req.log.error({ err: error }, 'Unable to update the alerts');
   }
-  announceChange(server.user_id);
+  announceChange(server.user_id, server.id);
   res.status(202).json({ success: true, accepted: readings.length });
 });
 
-// Called by the dashboard. The caller's identity is already verified, and every
-// query is limited to servers that this user owns.
+// What visitors see before they sign in: the servers of the public demo.
+export async function showDemo(_req, res) {
+  if (!isDemoEnabled()) throw new AppError(404, 'The demo is not available.');
+  const { id } = await cached('demo-user', 60 * SECOND, getDemoUser);
+  res.json({ servers: await getServers(id), activity: await getActivity(id, await listOwnServers(id)) });
+}
+
+// Called by the pages. The caller's identity is already verified, and every query is
+// limited to servers that this user owns.
 export const dashboardRouter = express.Router();
 
 dashboardRouter.param('id', (req, _res, next, id) => {
@@ -74,13 +90,12 @@ dashboardRouter.param('id', (req, _res, next, id) => {
   return next();
 });
 
-dashboardRouter.get('/dashboard', async (req, res) => res.json(await getDashboard(req.user.id)));
+dashboardRouter.get('/servers', async (req, res) => res.json(await getServers(req.user.id)));
 
-dashboardRouter.get('/servers', async (req, res) => res.json((await getDashboard(req.user.id)).servers));
+dashboardRouter.get('/activity', async (req, res) => res.json(await getActivity(req.user.id, await listOwnServers(req.user.id))));
 
 dashboardRouter.get('/servers/:id', async (req, res) => {
-  const { servers } = await getDashboard(req.user.id);
-  const server = servers.find(({ id }) => id === req.params.id);
+  const server = await getServer(req.user.id, req.params.id);
   if (!server) throw serverNotFound();
   res.json(server);
 });
@@ -129,9 +144,4 @@ dashboardRouter.delete('/servers/:id', async (req, res) => {
   res.json({ success: true });
 });
 
-dashboardRouter.get('/summary', async (req, res) => res.json((await getDashboard(req.user.id)).summary));
-
 dashboardRouter.get('/alerts', async (req, res) => res.json(await listAlerts(req.user.id, parse(alertFilter, req.query))));
-
-// Scores hypothetical readings for the what-if panel; nothing is stored.
-dashboardRouter.post('/predict', (req, res) => res.json(assessRisk(parse(scenarioInput, req.body, { showField: true }))));

@@ -7,7 +7,7 @@ import { deleteReadingsOlderThan } from './models/serverModel.js';
 import { checkSilentServers, sendAlertEmails } from './services/alertService.js';
 import { closeCache, connectCache, isFirst } from './services/cache.js';
 import { getDemoUser } from './services/demoService.js';
-import { announceChange, refreshOpenDashboards, startLiveUpdates, stopLiveUpdates } from './services/liveUpdates.js';
+import { announceChange, refreshOpenPages, startLiveUpdates, stopLiveUpdates } from './services/liveUpdates.js';
 import { logger } from './services/logger.js';
 
 const SECOND = 1000;
@@ -64,6 +64,6 @@ await repeat('look for silent servers', MINUTE, async () => {
   for (const userId of await checkSilentServers()) await announceChange(userId);
 });
 await repeat('send alert emails', 20 * SECOND, sendAlertEmails);
-await repeat('refresh open dashboards', 10 * SECOND, refreshOpenDashboards);
+await repeat('refresh open pages', 10 * SECOND, refreshOpenPages);
 
 httpServer.listen(config.port, () => logger.info({ port: config.port }, 'Sentinel AI API is running'));

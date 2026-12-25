@@ -36,7 +36,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 ## 3. Check it
 
-1. Open your address and choose **View the live demo**. You should see *Cloud server* with live readings.
+1. Open your address and choose **Open the live demo**. You should see *Cloud server* with live readings.
 2. Create your own account. Its servers are private and never appear in the demo.
 
 ## Look after it
@@ -69,5 +69,5 @@ Set `DEMO_LOGIN=false` in `.env`, then run `sudo docker compose up -d` and `sudo
 
 ## Good to know
 
-- Anyone can create an account. Sign-up does not verify email addresses.
+- Anyone can create an account. Alert emails only go to addresses that their owner has confirmed.
 - Each address is limited to 10 sign-in attempts a minute, plus a short burst.

@@ -16,9 +16,11 @@ export default [
     }
   },
   {
-    files: ['frontend/src/**/*.{js,jsx}'],
+    files: ['frontend/{src,public}/**/*.{js,jsx}'],
     plugins: { 'react-hooks': reactHooks },
     languageOptions: { globals: globals.browser, parserOptions: { ecmaFeatures: { jsx: true } } },
     rules: reactHooks.configs.recommended.rules
-  }
+  },
+  // These tests also contain functions that run inside the page.
+  { files: ['e2e/**/*.js'], languageOptions: { globals: globals.browser } }
 ];

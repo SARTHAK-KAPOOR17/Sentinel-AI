@@ -60,22 +60,22 @@ if (!REDIS_URL) {
     const session = await backend.signUp('live');
     const { apiKey } = await backend.addServer(session);
     const dashboard = backend.watch(session);
-    await until(() => dashboard.updates.length);
+    await until(dashboard.countUpdates);
     await backend.sendReadings(apiKey, [{ ...READING, cpu: 61 }]);
-    await until(() => dashboard.updates.at(-1).servers[0]?.cpu === 61);
+    await until(() => dashboard.servers()[0]?.cpu === 61);
 
     const { user } = (await backend.call('GET', '/auth/me', { session })).data;
-    const count = dashboard.updates.length;
+    const count = dashboard.countUpdates();
     // What another backend sends after it has received a reading.
-    assert.equal(await store.publish('dashboard-changes', String(user.id)), 1);
-    await until(() => dashboard.updates.length > count);
+    assert.equal(await store.publish('changes', JSON.stringify({ userId: user.id })), 1);
+    await until(() => dashboard.countUpdates() > count);
     dashboard.close();
   });
 
   test('the app works while Redis is away, and trusts nothing old afterwards', async () => {
     const session = await backend.signUp('outage');
     const { id, apiKey } = await backend.addServer(session);
-    const look = async () => (await backend.call('GET', '/api/dashboard', { session })).data.servers;
+    const look = async () => (await backend.call('GET', '/api/servers', { session })).data;
     assert.equal((await backend.sendReadings(apiKey, [{ ...READING, cpu: 71 }])).status, 202);
     assert.equal((await look())[0].cpu, 71);
     assert.ok((await store.get(`user:${(await backend.call('GET', '/auth/me', { session })).data.user.id}`)).includes('outage'));
@@ -101,7 +101,7 @@ if (!REDIS_URL) {
     cable.freeze();
     const measure = async () => {
       const start = Date.now();
-      assert.equal((await backend.call('GET', '/api/dashboard', { session })).status, 200);
+      assert.equal((await backend.call('GET', '/api/servers', { session })).status, 200);
       return Date.now() - start;
     };
     const [first, second] = [await measure(), await measure()];

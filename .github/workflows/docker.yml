@@ -36,11 +36,12 @@ jobs:
         run: |
           curl -fsS "$APP/dashboard" | grep -q '<div id="root">'
           curl -fsS "$APP/health" | jq -e .success
-          test "$(curl -s -o /dev/null -w '%{http_code}' "$APP/api/dashboard")" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$APP/api/servers")" = 401
           curl -fsSI "$APP/dashboard" | grep -qi '^content-security-policy:'
           # Compressed, also for requests that come through the HTTPS proxy.
           script=$(curl -fsS "$APP/" | grep -oE '/assets/[^"]+[.]js' | head -n 1)
           curl -fsS -o /dev/null -D - -H 'Accept-Encoding: gzip' -H 'Via: 1.1 Caddy' "$APP$script" | grep -qi '^content-encoding: gzip'
+          curl -fsS "$APP/agent/sentinel_agent.py" | cmp - agent/sentinel_agent.py
           curl -fsS "$APP/socket.io/?EIO=4&transport=polling" | grep -q '"websocket"'
           # A WebSocket stays open, so curl is expected to stop at its time limit.
           status=$(curl -s -o /dev/null -w '%{http_code}' --http1.1 --max-time 3 \
@@ -62,14 +63,13 @@ jobs:
           /tmp/agent/bin/pip install --quiet -r agent/requirements.txt
           SENTINEL_URL=$APP SENTINEL_API_KEY=$key SENTINEL_INTERVAL=2 \
             timeout 9 /tmp/agent/bin/python agent/sentinel_agent.py || test $? = 124
-          curl -fsS --cookie session "$APP/api/dashboard" > dashboard.json
-          jq -e '.servers | length == 1 and .[0].hostname != null and .[0].ram > 0' dashboard.json
+          curl -fsS --cookie session "$APP/api/servers" | jq -e 'length == 1 and .[0].hostname != null and .[0].ram > 0'
 
       - name: Keep working without the cache
         run: |
           curl -fsS "$APP/health/ready" | jq -e '.cache == "ok"'
           docker compose stop cache
-          curl -fsS --cookie session "$APP/api/dashboard" | jq -e '.servers[0].ram > 0'
+          curl -fsS --cookie session "$APP/api/servers" | jq -e '.[0].ram > 0'
           curl -fsS "$APP/health/ready" | jq -e '.cache == "unavailable"'
           docker compose start cache
           timeout 30 bash -c 'until curl -fsS "$APP/health/ready" | jq -e ".cache == \"ok\"" > /dev/null; do sleep 1; done'
@@ -80,12 +80,32 @@ jobs:
           docker compose up --detach --wait --wait-timeout 120
           curl -fsS -H 'Content-Type: application/json' "$APP/auth/login" \
             -d '{"email":"ci@example.test","password":"ci-password-1"}' > /dev/null
-          curl -fsS --cookie session "$APP/api/dashboard" \
-            | jq -e '.servers[0].name == "runner" and .servers[0].ram > 0'
+          curl -fsS --cookie session "$APP/api/servers" | jq -e '.[0].name == "runner" and .[0].ram > 0'
 
       - name: Show logs
         if: failure()
         run: docker compose ps --all && docker compose logs --no-color
+
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium webkit
+      - run: npm run test:pages
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: page-tests
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
 
   new-server:
     strategy:
@@ -116,11 +136,11 @@ jobs:
           app=https://localhost
           curl -fsSk --cookie-jar session -X POST "$app/auth/demo" > /dev/null
           for _ in {1..15}; do
-            curl -fsSk --cookie session "$app/api/dashboard" > dashboard.json
-            jq -e '.servers[0].status == "Healthy"' dashboard.json > /dev/null && break
+            curl -fsSk --cookie session "$app/api/servers" > servers.json
+            jq -e '.[0].status == "Healthy"' servers.json > /dev/null && break
             sleep 2
           done
-          jq -e '.servers | length == 1 and .[0].name == "Cloud server" and .[0].ram > 0' dashboard.json
+          jq -e 'length == 1 and .[0].name == "Cloud server" and .[0].ram > 0' servers.json
           test "$(curl -sk -o /dev/null -w '%{http_code}' -X POST --cookie session "$app/api/servers")" = 403
           systemctl is-active sentinel-agent
 

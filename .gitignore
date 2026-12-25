@@ -8,3 +8,5 @@ agent/agent.env
 .venv/
 __pycache__/
 dev-logs/
+test-results/
+playwright-report/

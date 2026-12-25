@@ -1,68 +1,65 @@
-import { Link } from 'react-router';
+import { linkClass } from '../components/Button.jsx';
+import { SOURCE_URL } from '../components/Footer.jsx';
+import Page from '../components/Page.jsx';
 
-const sections = [
+const SECTIONS = [
   {
-    title: 'What Sentinel AI stores',
+    title: 'What is stored',
     points: [
       'Your name and email address. If you sign in with Google or GitHub, also your account number there and the link to your profile picture.',
-      'If you sign up with a password: a scrambled version of it that cannot be turned back into your password.',
-      'For each server you add: its name, role, environment, hostname and operating system, and its readings, such as CPU, memory, disk and network use.',
+      'If you have a password: a scrambled version of it that cannot be turned back into your password.',
+      'For each server you add: its name, role, environment, hostname and operating system, its readings, such as CPU, memory, disk and network use, and its alerts.',
       'Technical logs of requests to this site, including IP addresses, to keep it running and safe.'
     ]
   },
   {
-    title: 'What it gets from Google and GitHub',
+    title: 'What comes from Google and GitHub',
     points: [
       'Only your name, email address, profile picture and account number, to create your account and sign you in.',
-      'It cannot see your password, your emails, your files or your private code.'
+      'Sentinel cannot see your password there, your emails, your files or your private code.'
     ]
   },
   {
     title: 'How it is used',
     points: [
-      'Only to sign you in and to show you your own servers. Other users cannot see them.',
-      'It is not sold, used for ads or shared with anyone. There are no ads and no tracking tools on this site.',
+      'To sign you in, to show you your own servers, and to email you when one of them needs attention. Other users cannot see your servers.',
+      'You can switch these emails off on your account page. There are no others, except those you ask for, such as a new password.',
+      'Nothing is sold, used for ads or given to anyone else. There are no ads and no tracking on this site.',
       'It is kept on the server that runs this site, which is rented from Microsoft Azure.'
     ]
   },
   {
     title: 'Cookies',
-    points: ['Signing in stores a sign-in key in your browser. It works for up to 7 days and is removed when you sign out. Nothing follows you to other websites.']
+    points: ['Signing in sets one cookie that keeps you signed in. It works for up to 7 days after your last visit, and is removed when you sign out. Nothing follows you to other websites.']
   },
   {
     title: 'How long it is kept',
     points: [
-      'Readings are deleted after 30 days. If you remove a server, its readings are deleted right away.',
-      'Your account stays until you ask for it to be deleted.'
+      'Readings are deleted after 30 days, and alerts after a year. When you delete a server, all of its data is deleted at once.',
+      'Your account stays until you delete it. You can do that yourself on your account page, and everything in it goes with it.'
     ]
   }
 ];
 
 export default function Privacy() {
   return (
-    <main className="min-h-screen bg-[#060b18] px-6 py-12 text-slate-300">
-      <article className="mx-auto max-w-2xl space-y-8 leading-7">
-        <header>
-          <Link to="/" className="text-sm font-medium text-cyan-300 transition hover:text-cyan-100">Back to Sentinel AI</Link>
-          <h1 className="mt-6 text-3xl font-semibold tracking-tight text-white">Privacy</h1>
-          <p className="mt-3">What this site knows about you, and what happens with it. Last changed on 24 December 2026.</p>
-        </header>
-        {sections.map(({ title, points }) => (
+    <Page tab="Privacy" title="Privacy" text="What this site knows about you, and what happens with it. Last changed on 25 December 2026.">
+      <div className="max-w-2xl space-y-8">
+        {SECTIONS.map(({ title, points }) => (
           <section key={title}>
-            <h2 className="text-lg font-semibold text-white">{title}</h2>
-            <ul className="mt-3 list-disc space-y-2 pl-5 marker:text-cyan-400">
+            <h2 className="text-xl">{title}</h2>
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 marker:text-muted">
               {points.map((point) => <li key={point}>{point}</li>)}
             </ul>
           </section>
         ))}
         <section>
-          <h2 className="text-lg font-semibold text-white">Questions, or deleting your account</h2>
-          <p className="mt-3">
-            <a href="https://github.com/SARTHAK-KAPOOR17/Sentinel-AI/issues" className="font-medium text-cyan-300 transition hover:text-cyan-100">Open an issue on GitHub</a>
-            . Issues are public, so leave out your email address and other personal details.
+          <h2 className="text-xl">Questions</h2>
+          <p className="mt-2">
+            <a href={`${SOURCE_URL}/issues`} className={linkClass}>Open an issue on GitHub</a>. Issues are public, so leave out your email address and other personal details.
           </p>
         </section>
-      </article>
-    </main>
+      </div>
+    </Page>
   );
 }

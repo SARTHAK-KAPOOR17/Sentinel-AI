@@ -13,25 +13,33 @@ const RETRY_EMAILS_AFTER = 10 * MINUTE;
 // Otherwise one that moves around the limit would open a new alert every minute.
 const CALM_MARGIN = 5;
 
+// What is remembered of the alerts of a user: the open ones, and the newest of all.
 const openAlertsOf = (userId) => `open-alerts:${userId}`;
-const getOpenAlerts = (userId) => cached(openAlertsOf(userId), MINUTE, () => alerts.listOpenAlerts(userId));
+const newestAlertsOf = (userId) => `newest-alerts:${userId}`;
+export const alertsOf = (userId) => [openAlertsOf(userId), newestAlertsOf(userId)];
+
+export const getOpenAlerts = (userId) => cached(openAlertsOf(userId), MINUTE, () => alerts.listOpenAlerts(userId));
 
 function describeCause({ cause, value }) {
   if (cause === 'offline') return 'Stopped reporting';
   return `${RESOURCES[cause].label} reached ${value}${RESOURCES[cause].unit}`;
 }
 
+export const describeAlert = (row) => ({
+  id: row.id,
+  serverId: row.server_id,
+  cause: row.cause,
+  severity: row.severity,
+  message: describeCause(row),
+  openedAt: row.opened_at,
+  closedAt: row.closed_at
+});
+
 export async function listAlerts(userId, filter) {
-  const rows = await alerts.listAlerts(userId, { ...filter, limit: PAGE_SIZE });
-  return rows.map((row) => ({
-    id: row.id,
-    serverId: row.server_id,
-    cause: row.cause,
-    severity: row.severity,
-    message: describeCause(row),
-    openedAt: row.opened_at,
-    closedAt: row.closed_at
-  }));
+  const load = async () => (await alerts.listAlerts(userId, { ...filter, limit: PAGE_SIZE })).map(describeAlert);
+  // Every dashboard asks for the newest ones of all servers. Everything else is rare.
+  const isFiltered = Object.values(filter).some((value) => value !== undefined);
+  return isFiltered ? load() : cached(newestAlertsOf(userId), MINUTE, load);
 }
 
 // Compares the state of a server that is reporting with its open alerts, and
@@ -64,7 +72,7 @@ export async function updateAlerts(server, readings) {
   const changes = findChanges(factors, openAlerts);
   if (!changes.length) return;
   for (const { change, ...alert } of changes) await APPLY[change]({ serverId: server.id, ...alert });
-  await forget(openAlertsOf(server.user_id));
+  await forget(...alertsOf(server.user_id));
 }
 
 // After the owner changed a limit, the next reading decides anew.
@@ -76,14 +84,14 @@ export async function restartAlerts(server, changes) {
   if (changes.offlineAlerts === false) causes.push('offline');
   if (!causes.length) return;
   await alerts.closeQuietly(server.id, causes);
-  await forget(openAlertsOf(server.user_id));
+  await forget(...alertsOf(server.user_id));
 }
 
 // A silent server sends nothing, so somebody has to look for it. Returns the IDs of
 // the users whose servers have just gone offline.
 export async function checkSilentServers() {
   const userIds = await alerts.openOfflineAlerts(config.offlineAlertAfterSeconds);
-  if (userIds.length) await forget(...userIds.map(openAlertsOf));
+  if (userIds.length) await forget(...userIds.flatMap(alertsOf));
   return userIds;
 }
 

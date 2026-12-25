@@ -49,7 +49,7 @@ test('a lasting problem opens one alert, a short spike does not', async () => {
 
   const [alert, ...others] = await alertsOf(session);
   assert.equal(others.length, 0);
-  assert.deepEqual([alert.serverId, alert.cause, alert.severity, alert.message, alert.closedAt], [busy.id, 'ram', 'critical', 'RAM reached 95%', null]);
+  assert.deepEqual([alert.serverId, alert.cause, alert.severity, alert.message, alert.closedAt], [busy.id, 'ram', 'critical', 'Memory reached 95%', null]);
 
   // The problem continues, so nothing new opens. When it is over, the alert closes.
   await pause(1100);
@@ -78,6 +78,7 @@ test('alerts can be filtered and paged, and strangers see none', async () => {
   const all = await alertsOf(session);
   assert.deepEqual(all.map(({ serverId, severity }) => [serverId, severity]), [[two.id, 'warning'], [one.id, 'critical'], [one.id, 'critical']]);
   assert.equal((await alertsOf(session, `?server=${two.id}`)).length, 1);
+  assert.equal((await alertsOf(session, '?state=closed')).length, 0);
   assert.deepEqual((await alertsOf(session, `?before=${all[0].id}`)).map(({ id }) => id), [all[1].id, all[2].id]);
 
   const stranger = await signUp('prying');
@@ -85,6 +86,10 @@ test('alerts can be filtered and paged, and strangers see none', async () => {
   assert.deepEqual(await alertsOf(stranger, `?server=${one.id}`), []);
   assert.equal((await call('GET', '/api/alerts?state=maybe', { session })).status, 400);
   assert.equal((await call('GET', '/api/alerts?server=1', { session })).status, 400);
+
+  // The alerts of a deleted server are gone with it.
+  await call('DELETE', `/api/servers/${two.id}`, { session });
+  assert.deepEqual((await alertsOf(session)).map(({ serverId }) => serverId), [one.id, one.id]);
 });
 
 test('a silent server opens an alert, unless its owner does not want that', async () => {
@@ -189,8 +194,9 @@ test('a new alert shows up on open dashboards at once', async () => {
   const session = await signUp('live');
   const { apiKey } = await addServer(session);
   const dashboard = backend.watch(session);
-  await until(() => dashboard.updates.length);
+  await until(dashboard.countUpdates);
   await sendReadings(apiKey, sixOf({ disk: 95 }));
-  await until(() => dashboard.updates.at(-1).alerts.length === 1);
+  await until(() => dashboard.servers()[0].alerts.length === 1);
+  assert.equal(dashboard.servers()[0].alerts[0].message, 'Disk reached 95%');
   dashboard.close();
 });

@@ -162,20 +162,30 @@ export async function startBackend(settings = {}) {
         headers: { Authorization: `Bearer ${apiKey}` },
         body: { host: { hostname: 'test-host', os: 'TestOS' }, readings }
       }),
-    // Opens a dashboard like the browser does, and collects its live updates.
+    // Opens a page like the browser does, and follows its live updates.
     watch(session) {
       const address = `${url.replace('http', 'ws')}/socket.io/?EIO=4&transport=websocket`;
       const socket = new WebSocket(address, { headers: { Cookie: session } });
-      const updates = [];
+      const servers = new Map();
+      let updates = 0;
       let isClosed = false;
       socket.addEventListener('close', () => {
         isClosed = true;
       });
       socket.addEventListener('message', ({ data }) => {
         if (data.startsWith('0')) socket.send('40');
-        if (data.startsWith('42')) updates.push(JSON.parse(data.slice(2))[1]);
+        if (!data.startsWith('42')) return;
+        const [event, content] = JSON.parse(data.slice(2));
+        if (event === 'servers') servers.clear();
+        for (const server of [content].flat()) servers.set(server.id, server);
+        updates += 1;
       });
-      return { updates, isClosed: () => isClosed, close: () => socket.close() };
+      return {
+        countUpdates: () => updates,
+        servers: () => [...servers.values()],
+        isClosed: () => isClosed,
+        close: () => socket.close()
+      };
     },
     async stop() {
       await stopLiveUpdates();
