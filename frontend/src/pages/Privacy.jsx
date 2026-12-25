@@ -36,7 +36,8 @@ const SECTIONS = [
     title: 'How long it is kept',
     points: [
       'Readings are deleted after 30 days, and alerts after a year. When you delete a server, all of its data is deleted at once.',
-      'Your account stays until you delete it. You can do that yourself on your account page, and everything in it goes with it.'
+      'Your account stays until you delete it. You can do that yourself on your account page, and everything in it goes with it.',
+      'In case something breaks, all data is saved every night, and these copies are kept for two weeks. After that, what you deleted is gone from them too.'
     ]
   }
 ];

@@ -1,7 +1,8 @@
 # Sentinel AI
 
-[![Tests](https://github.com/SARTHAK-KAPOOR17/Sentinel-AI/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/SARTHAK-KAPOOR17/Sentinel-AI/actions/workflows/tests.yml)
-[![Docker](https://github.com/SARTHAK-KAPOOR17/Sentinel-AI/actions/workflows/docker.yml/badge.svg?branch=main)](https://github.com/SARTHAK-KAPOOR17/Sentinel-AI/actions/workflows/docker.yml)
+[![Release](https://github.com/SARTHAK-KAPOOR17/Sentinel-AI/actions/workflows/release.yml/badge.svg)](https://github.com/SARTHAK-KAPOOR17/Sentinel-AI/actions/workflows/release.yml)
+[![Security](https://github.com/SARTHAK-KAPOOR17/Sentinel-AI/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/SARTHAK-KAPOOR17/Sentinel-AI/actions/workflows/security.yml)
+[![Live site](https://github.com/SARTHAK-KAPOOR17/Sentinel-AI/actions/workflows/live-site.yml/badge.svg)](https://github.com/SARTHAK-KAPOOR17/Sentinel-AI/actions/workflows/live-site.yml)
 
 Sentinel AI watches your machines, and tells you in plain words whether they are fine, or what is wrong and what to do. A small Python agent on each machine reports its CPU, memory, disk, network and temperature. The backend stores the readings in PostgreSQL, scores each machine's risk, opens alerts, and brings every change to the open pages at once.
 
@@ -93,7 +94,7 @@ npm run load-test
 - `npm run test:pages` starts a separate copy of the app in Docker and uses it like a person would, in Chromium and in WebKit, the engine of Safari. It signs up, connects a machine, waits for the alert and its email, and deletes the account. It also checks every page for accessibility, phone screens, jumping content and browser errors. Run `npx playwright install chromium webkit` once before, or set `TEST_BROWSER=chrome` to use the one you have.
 - `npm run load-test` lets 100 users open their servers at once. The app answers about 2,850 requests per second on a laptop, 99% of them within 57 ms and none failing. The [load test report](docs/load-test.md) explains how this is measured, and what it uncovered.
 
-GitHub Actions runs all but the load test on every pull request. It also starts the containers with the real agent, checks that the data survives replacing all of them, and installs the app on clean Ubuntu machines.
+GitHub Actions runs all but the load test on every pull request. It also starts the containers with the real agent, and sets the app up on clean Ubuntu machines. There it plays through an update, two broken versions, and restoring a backup. Every package and the code itself are checked for known security problems.
 
 ## The agent
 
@@ -237,7 +238,7 @@ Tables are created and updated on startup, step by step, from the files in `back
 
 ## Deploy
 
-**On your own server,** one script installs everything, with HTTPS and a live demo. See the [deployment guide](docs/deploy.md).
+**On your own server,** one script installs everything, with HTTPS and a live demo. Tested versions then arrive by themselves, and the data is saved every night. If a new version does not work, the one before comes back. See the [deployment guide](docs/deploy.md).
 
 **On hosting services,** run the `backend` and `web` containers with a PostgreSQL database, a Redis server and the settings above. The pages and the API must share one address, which nginx in the `web` container takes care of.
 
