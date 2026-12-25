@@ -6,19 +6,25 @@ import { isGithubOAuthConfigured, isGoogleOAuthConfigured } from '../config/pass
 import { demoLogin, finishOAuthLogin, login, logout, options, profile, signup } from '../controllers/authController.js';
 import { authenticate } from '../middleware/authMiddleware.js';
 import { HOUR, limitRequests, MINUTE } from '../middleware/rateLimit.js';
+import { parse, signInInput, signUpInput } from '../schemas.js';
 import { logger } from '../services/logger.js';
 
 const router = express.Router();
 
 // Only failed attempts count, so signing in normally is never blocked.
 const guesses = { period: 15 * MINUTE, onlyFailures: true, message: 'Too many attempts. Wait 15 minutes and try again.' };
-const limitGuessesPerAccount = limitRequests({ ...guesses, max: 10, by: (req) => `${ipKeyGenerator(req.ip)} ${req.body?.email}` });
+const limitGuessesPerAccount = limitRequests({ ...guesses, max: 10, by: (req) => `${ipKeyGenerator(req.ip)} ${req.input.email}` });
 const limitGuessesPerAddress = limitRequests({ ...guesses, max: 100 });
 const limitSignUps = limitRequests({ max: 30, period: HOUR, message: 'Too many new accounts from your network. Try again in an hour.' });
 
+const read = (schema) => (req, _res, next) => {
+  req.input = parse(schema, req.body);
+  next();
+};
+
 router.get('/me', authenticate, profile);
-router.post('/signup', limitSignUps, signup);
-router.post('/login', limitGuessesPerAddress, limitGuessesPerAccount, login);
+router.post('/signup', limitSignUps, read(signUpInput), signup);
+router.post('/login', limitGuessesPerAddress, read(signInInput), limitGuessesPerAccount, login);
 router.post('/logout', logout);
 router.get('/options', options);
 router.post('/demo', demoLogin);

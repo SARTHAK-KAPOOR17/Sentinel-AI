@@ -27,6 +27,26 @@ test('a wrong password is refused and changes nothing', async () => {
   assert.equal((await signIn('wrong@example.test', ATTACKER_PASSWORD)).success, false);
 });
 
+test('what a visitor types in is checked and cleaned', async () => {
+  const signUpWith = async (changes) => {
+    const body = { name: 'New User', email: 'new-user@example.test', password: PASSWORD, ...changes };
+    const { status, data } = await backend.call('POST', '/auth/signup', { body });
+    return status === 201 ? data.user : data.message;
+  };
+  assert.match(await signUpWith({ name: ' x ' }), /at least 2 characters/);
+  assert.match(await signUpWith({ email: 'not an address' }), /valid email address/);
+  assert.match(await signUpWith({ email: { $ne: '' } }), /email address/);
+  assert.match(await signUpWith({ password: 'short' }), /at least 8 characters/);
+
+  // Made to be slow for a check that tries every way to split the text.
+  const start = Date.now();
+  assert.match(await signUpWith({ email: `!@!.${'!.'.repeat(100_000)}` }), /valid email address/);
+  assert.ok(Date.now() - start < 500);
+
+  const user = await signUpWith({ name: '  New User ', email: ' New-User@Example.test ' });
+  assert.deepEqual([user.name, user.email], ['New User', 'new-user@example.test']);
+});
+
 test('a password cannot be added to a Google or GitHub account', async () => {
   await google('google@example.test', 'g-1');
   await github('github@example.test', 'h-1');
@@ -106,7 +126,11 @@ test('guessing a password is slowed down, but only for that account', async () =
   const attempt = (email, password) => backend.call('POST', '/auth/login', { body: { email, password } });
   await signUp('guessed@example.test');
   await signUp('calm@example.test');
-  for (let guess = 0; guess < 10; guess += 1) assert.equal((await attempt('guessed@example.test', `wrong-password-${guess}`)).status, 401);
+  // Spelling the address differently does not give more guesses.
+  for (let guess = 0; guess < 10; guess += 1) {
+    const email = guess % 2 ? 'Guessed@example.test' : 'guessed@example.test';
+    assert.equal((await attempt(email, `wrong-password-${guess}`)).status, 401);
+  }
   const refused = await attempt('guessed@example.test', PASSWORD);
   assert.equal(refused.status, 429);
   assert.match(refused.data.message, /Wait 15 minutes/);
