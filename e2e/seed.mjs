@@ -25,5 +25,15 @@ await query(
           hostname = name || '.internal', os = 'Ubuntu 24.04 LTS'`
 );
 
+// Three hours ago, the database ran out of memory for a while. Its replay is tested.
+await query(
+  `UPDATE telemetry SET ram = round((52 + 44 * (1 - abs(extract(epoch FROM recorded_at - (NOW() - interval '165 minutes'))) / 2400))::numeric, 1)
+   WHERE server_id = (SELECT id FROM servers WHERE name = 'db-01') AND recorded_at BETWEEN NOW() - interval '205 minutes' AND NOW() - interval '125 minutes'`
+);
+await query(
+  `INSERT INTO alerts (server_id, cause, severity, value, opened_at, closed_at)
+   SELECT id, 'ram', 'critical', 93.4, NOW() - interval '178 minutes', NOW() - interval '145 minutes' FROM servers WHERE name = 'db-01'`
+);
+
 process.stdout.write(JSON.stringify(keys));
 await closeDatabase();

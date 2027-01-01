@@ -24,11 +24,11 @@ test('a user connects a machine, and gets an email when it needs attention', asy
   await expect(chosenServer(page)).toContainText('All resources are below their warning limits.');
   await page.getByRole('link', { name: 'All alerts of the last year' }).click();
   await expect(title(page)).toHaveText('No open alerts');
-  await expect(page.getByRole('region', { name: 'Alerts' }).getByRole('listitem')).toContainText('resolved');
+  await expect(page.getByRole('region', { name: 'Alerts' }).getByRole('listitem')).toContainText('Resolved');
 
   // The link in the email also works for someone who has to sign in first.
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await expect(title(page)).toHaveText('Welcome back');
+  await expect(title(page)).toHaveText('Catch the failure before your users do.');
   await page.goto(linkIn(mail));
   await expect(page.getByText('Sign in to see this page.')).toBeVisible();
   await signIn(page, email, PASSWORD);
@@ -91,6 +91,8 @@ test('a user changes the name and password, and deletes the account', async ({ p
   await expect(page.getByText('Your password is changed.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(title(page)).toHaveText('Catch the failure before your users do.');
+  await page.goto('/login');
   await signIn(page, email, PASSWORD);
   await expect(page.getByRole('alert')).toBeVisible();
   await signIn(page, email, 'another-password');
