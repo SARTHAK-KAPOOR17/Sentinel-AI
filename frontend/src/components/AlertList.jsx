@@ -1,7 +1,9 @@
 import { Link } from 'react-router';
 import { formatDuration, formatRecent } from '../lib/format.js';
+import { canReplay, replayPath } from '../lib/replay.js';
 import { useNow } from '../lib/useNow.js';
-import { boxClass } from './Panel.jsx';
+import { linkClass } from './Button.jsx';
+import { rowsClass } from './Panel.jsx';
 import Pill from './Pill.jsx';
 
 function describeTime({ openedAt, closedAt }, now) {
@@ -12,15 +14,16 @@ function describeTime({ openedAt, closedAt }, now) {
 export default function AlertList({ alerts, names }) {
   const now = useNow();
   return (
-    <ul className="grid gap-2.5">
+    <ul className={rowsClass}>
       {alerts.map((alert) => (
-        <li key={alert.id} className={`flex flex-wrap items-center gap-x-5 gap-y-1 px-4.5 py-3 ${boxClass}`}>
+        <li key={alert.id} className="flex flex-wrap items-center gap-x-8 gap-y-1 py-3.5">
           <p className="flex-1 basis-60">
-            <Link to={`/servers/${alert.serverId}`} className="font-bold hover:underline">{names.get(alert.serverId) ?? 'A server'}</Link>
-            <span className="block text-slate-300">{alert.message}</span>
+            <Link to={`/servers/${alert.serverId}`} className="font-semibold hover:underline">{names.get(alert.serverId) ?? 'A server'}</Link>
+            <span className="block text-muted">{alert.message}</span>
           </p>
+          {canReplay(alert, now) ? <Link to={replayPath(alert)} state={{ play: true }} className={linkClass}>Replay<span className="sr-only"> {names.get(alert.serverId)}, {alert.message}</span></Link> : null}
           <p className="text-muted max-sm:order-last max-sm:w-full">{describeTime(alert, now)}</p>
-          {alert.closedAt ? <Pill state="healthy">resolved</Pill> : <Pill state={alert.severity} />}
+          {alert.closedAt ? <Pill state="healthy">Resolved</Pill> : <Pill state={alert.severity} />}
         </li>
       ))}
     </ul>

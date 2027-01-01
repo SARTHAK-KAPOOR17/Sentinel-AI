@@ -134,14 +134,14 @@ export default function Account() {
   const providers = [user.signsInWith.google && 'Google', user.signsInWith.github && 'GitHub'].filter(Boolean).join(' and ');
   return (
     <Page tab="Account" title={user.name} text={`${user.email}${providers ? `, signed in with ${providers}` : ''}`}>
-      <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-16 lg:grid-cols-2">
         <Profile user={user} />
         {email ? <AlertEmails user={user} /> : null}
         {user.signsInWith.password ? <Password /> : null}
         <OtherDevices />
         <DeleteAccount user={user} />
       </div>
-      <p className="text-center text-muted">What is stored about you, and for how long, is on the <Link to="/privacy" className={linkClass}>privacy page</Link>.</p>
+      <p className="text-muted">What is stored about you, and for how long, is on the <Link to="/privacy" className={linkClass}>privacy page</Link>.</p>
     </Page>
   );
 }

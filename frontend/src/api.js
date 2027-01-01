@@ -46,6 +46,7 @@ export const deleteAccount = (input) => send('DELETE', '/api/account', input);
 export const getServers = () => get('/api/servers');
 export const getActivity = () => get('/api/activity');
 export const getHistory = (id, range) => get(`/api/servers/${id}/history?range=${range}`);
+export const getReplay = (from) => get(`/api/replay?from=${encodeURIComponent(from)}`);
 export const getWhatIf = (id, extra) => get(`/api/servers/${id}/what-if?${new URLSearchParams(extra)}`);
 export const addServer = async (input) => {
   const { server, apiKey } = await send('POST', '/api/servers', input);

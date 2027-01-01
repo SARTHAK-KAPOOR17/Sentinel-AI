@@ -9,7 +9,8 @@ const round = (value, decimals = 0) => Number(value.toFixed(decimals));
 // A number and its unit stay on one line.
 const SPACE = '\u00a0';
 const UNITS = {
-  number: (value) => String(round(value)),
+  number: (value) => round(value).toLocaleString('en-US'),
+  hours: (value) => `${round(value).toLocaleString('en-US')}${SPACE}h`,
   percent: (value) => `${round(value, 1)}%`,
   degrees: (value) => `${round(value, 1)}${SPACE}°C`,
   milliseconds: (value) => `${round(value, value < 10 ? 1 : 0)}${SPACE}ms`,

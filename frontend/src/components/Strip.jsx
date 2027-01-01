@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { describeStrip, drawBars } from '../lib/plot.js';
 
-const COLORS = ['fill-slate-500', 'fill-amber-600', 'fill-red-600'];
+const COLORS = ['fill-edge', 'fill-warn', 'fill-bad'];
 
 // The CPU use of one server over the last 24 hours. Times with a problem are coloured,
 // whatever caused it, and times without readings stay empty.

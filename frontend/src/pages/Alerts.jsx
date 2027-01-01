@@ -41,7 +41,7 @@ export default function Alerts() {
       title={open.length ? `${count(open.length, 'alert')} open` : 'No open alerts'}
       text={open.slice(0, 3).join(' ') || 'An alert opens when a server stays above a limit for a minute, or stops reporting. It closes by itself when that is over.'}
     >
-      <Panel eyebrow="The last year" title="Alerts" className="animate-rise" aside={<Segments label="State" options={STATES} value={state} onChange={(value) => change('state', value === 'all' ? null : value)} />}>
+      <Panel kind="Alerts" title="The last year" className="animate-rise" aside={<Segments label="State" options={STATES} value={state} onChange={(value) => change('state', value === 'all' ? null : value)} />}>
         {servers.length > 1 ? (
           <div className="mb-5 max-w-64"><Choice label="Server" options={[EVERY_SERVER, ...servers.map(({ name }) => name)]} value={nameOf(server) ?? EVERY_SERVER} onChange={chooseServer} /></div>
         ) : null}

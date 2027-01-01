@@ -4,7 +4,7 @@ import { useLocation, useNavigationType } from 'react-router';
 // Choosing another server changes the address, but it is still the dashboard. The
 // same goes for the two sides of the sign-in card.
 function pageOf(pathname) {
-  if (pathname === '/sign-up') return '/';
+  if (pathname === '/sign-up') return '/login';
   return pathname.startsWith('/servers/') && pathname !== '/servers/new' ? '/dashboard' : pathname;
 }
 

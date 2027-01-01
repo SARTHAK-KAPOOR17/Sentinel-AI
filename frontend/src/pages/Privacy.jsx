@@ -49,14 +49,14 @@ export default function Privacy() {
       {SECTIONS.map(({ title, points }) => (
         <section key={title}>
           <h2 className="text-xl font-semibold">{title}</h2>
-          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-slate-200 marker:text-cyan-300">
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-ink marker:text-accent">
             {points.map((point) => <li key={point}>{point}</li>)}
           </ul>
         </section>
       ))}
       <section>
         <h2 className="text-xl font-semibold">Questions</h2>
-        <p className="mt-2 text-slate-200">
+        <p className="mt-2 text-ink">
           <a href={`${SOURCE_URL}/issues`} className={linkClass}>Open an issue on GitHub</a>. Issues are public, so leave out your email address and other personal details.
         </p>
       </section>

@@ -22,7 +22,7 @@ export default function ForgotPassword() {
         <FormError error={send.error} />
         <Button type="submit" look="bright" isBusy={send.isPending}>Send the link</Button>
       </form>
-      <p className="text-center"><Link to="/" className={linkClass}>Back to signing in</Link></p>
+      <p className="text-center"><Link to="/login" className={linkClass}>Back to signing in</Link></p>
     </Card>
   );
 }

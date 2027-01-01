@@ -43,12 +43,12 @@ export default function IncidentReport({ server, servers, reader }) {
   };
 
   return (
-    <Panel eyebrow="Report generator" title="Incident report" aside={<Button look="panel" onClick={generate} isBusy={isWriting}>{isWriting ? 'Generating…' : 'Generate incident report'}</Button>}>
-      <div role="log" aria-label="Incident report" tabIndex={0} className="min-h-72 space-y-2 rounded-2xl border border-cyan-400/16 bg-slate-950 p-4 font-mono text-[0.95rem] text-slate-300">
+    <Panel title="Incident report" text="The present state in words, ready to send on." aside={<Button look="panel" onClick={generate} isBusy={isWriting}>{isWriting ? 'Generating…' : 'Generate incident report'}</Button>}>
+      <div role="log" aria-label="Incident report" tabIndex={0} className="min-h-72 space-y-2 rounded-[10px] bg-surface p-5 font-mono text-[0.95rem] text-muted">
         {(shown ? lines.slice(0, shown) : ['Awaiting report generation command.']).map((line) => (
-          <p key={line} className="grid animate-rise grid-cols-[1.25rem_1fr]"><span className="text-cyan-300" aria-hidden="true">&gt;</span>{line}</p>
+          <p key={line} className="grid animate-rise grid-cols-[1.25rem_1fr]"><span className="text-accent" aria-hidden="true">&gt;</span>{line}</p>
         ))}
-        {isWriting ? <p className="grid grid-cols-[1.25rem_1fr]" aria-hidden="true"><span className="text-cyan-300">&gt;</span><span className="h-5 w-2.5 animate-pulse bg-cyan-300" /></p> : null}
+        {isWriting ? <p className="grid grid-cols-[1.25rem_1fr]" aria-hidden="true"><span className="text-accent">&gt;</span><span className="h-5 w-2.5 animate-pulse bg-accent" /></p> : null}
       </div>
     </Panel>
   );

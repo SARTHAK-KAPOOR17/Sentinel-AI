@@ -17,7 +17,7 @@ function Connect({ added }) {
       text={isConnected ? 'Its first reading has arrived.' : 'This page notices by itself when the first reading arrives.'}
       actions={isConnected ? <Link to={`/servers/${added.id}`} className={buttonClass('primary')}>See its readings</Link> : null}
     >
-      <Panel eyebrow="Setup" title="Start the agent on the machine" className="animate-rise"><div className="max-w-4xl"><AgentSetup apiKey={added.apiKey} /></div></Panel>
+      <Panel title="Start the agent on the machine" className="animate-rise"><div className="max-w-4xl"><AgentSetup apiKey={added.apiKey} /></div></Panel>
     </Page>
   );
 }
