@@ -101,6 +101,14 @@ export const historyInput = z.object({
   range: z.enum(['live', '1h', '24h', '7d', '30d'], 'Choose one of these ranges: live, 1h, 24h, 7d, 30d.').default('24h')
 });
 
+const MOMENT = 'Choose a moment in the past, such as 2027-01-31T18:30:00Z.';
+export const replayInput = z.object({
+  from: z.iso
+    .datetime({ offset: true, error: MOMENT })
+    .transform((text) => new Date(text))
+    .refine((moment) => moment.getTime() < Date.now(), MOMENT)
+});
+
 const EXTRA_RANGE = 'Choose a number from 0 to 100.';
 const extra = z.coerce.number(EXTRA_RANGE).min(0, EXTRA_RANGE).max(100, EXTRA_RANGE).default(0);
 

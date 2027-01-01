@@ -2,7 +2,7 @@ import express from 'express';
 import { AppError } from '../middleware/errors.js';
 import { limitRequests, SECOND } from '../middleware/rateLimit.js';
 import { createServer, deleteServer, replaceApiKey, saveReadings, updateServer } from '../models/serverModel.js';
-import { alertFilter, extraLoadInput, historyInput, parse, serverChanges, serverId, serverInput, telemetryInput } from '../schemas.js';
+import { alertFilter, extraLoadInput, historyInput, parse, replayInput, serverChanges, serverId, serverInput, telemetryInput } from '../schemas.js';
 import { listAlerts, restartAlerts, updateAlerts } from '../services/alertService.js';
 import { cached } from '../services/cache.js';
 import { getDemoUser, isDemoEnabled } from '../services/demoService.js';
@@ -19,6 +19,7 @@ import {
   listOwnServers
 } from '../services/monitoringService.js';
 import { getRecentReadings, rememberReadings } from '../services/recentReadings.js';
+import { getReplay } from '../services/replayService.js';
 import { assessExtraLoad } from '../services/riskService.js';
 
 const FOREIGN_KEY_VIOLATION = '23503';
@@ -94,6 +95,12 @@ dashboardRouter.param('id', (req, _res, next, id) => {
 dashboardRouter.get('/servers', async (req, res) => res.json(await getServers(req.user.id)));
 
 dashboardRouter.get('/activity', async (req, res) => res.json(await getActivity(req.user.id, await listOwnServers(req.user.id))));
+
+// What all servers looked like in the two hours after a moment.
+dashboardRouter.get('/replay', async (req, res) => {
+  const { from } = parse(replayInput, req.query);
+  res.json(await getReplay(req.user.id, await listOwnServers(req.user.id), from));
+});
 
 dashboardRouter.get('/servers/:id', async (req, res) => {
   const server = await getServer(req.user.id, req.params.id);
