@@ -69,9 +69,10 @@ test('charts can be read with the keyboard, and show breaks', async ({ page }) =
 test('pages move, but hold still for people who want less motion', async ({ page }) => {
   const canvas = page.locator('canvas');
   const movesOnItsOwn = async () => {
-    const before = await canvas.screenshot();
+    // Otherwise a style that hides the text cursor is added, and the site refuses it.
+    const before = await canvas.screenshot({ caret: 'initial' });
     await page.waitForTimeout(700);
-    return !before.equals(await canvas.screenshot());
+    return !before.equals(await canvas.screenshot({ caret: 'initial' }));
   };
   await page.goto('/');
   const cannotDraw = page.getByText('This browser cannot draw the 3D view.');
@@ -84,7 +85,9 @@ test('pages move, but hold still for people who want less motion', async ({ page
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.reload();
   await expect(canvas).toBeVisible();
-  await expect.poll(movesOnItsOwn).toBe(true);
+  // A computer without a graphics chip may be too slow. Then the hall has to notice it.
+  const isTooSlow = async () => (await canvas.getAttribute('data-motion')) === 'too slow';
+  await expect.poll(async () => (await movesOnItsOwn()) || isTooSlow(), { timeout: 30_000 }).toBe(true);
 });
 
 test('a visitor sees what is usual, how a decision is made, and practises a failure', async ({ page }) => {
@@ -133,7 +136,7 @@ test('a visitor watches a past problem build up again', async ({ page }) => {
   await expect(moment).toHaveAttribute('aria-valuetext', /^\d\d:\d\d: risk \d+, Healthy$/);
   await page.getByRole('button', { name: 'Fast' }).click();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'At this moment' })).toContainText('Critical');
+  await expect(page.getByRole('region', { name: 'At this moment' })).toContainText('Critical', { timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Again' })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('region', { name: 'At this moment' })).toContainText('Healthy');
 

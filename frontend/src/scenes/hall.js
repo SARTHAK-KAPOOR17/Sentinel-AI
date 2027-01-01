@@ -17,7 +17,8 @@ const SPARKS = 64;
 // Fast screens do not need more than about 60 pictures a second.
 const PAUSE = 13;
 const SLOW = 27;
-const WATCHED = 45;
+const VERY_SLOW = 90;
+const WATCHED = { pictures: 45, most: 1500 };
 const LEAST_SHARP = 0.7;
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -211,12 +212,14 @@ export function createHall(host, { onPick, isStill = false, hasBackdrop = false 
     camera.setViewOffset(size.width, size.height, -now.x * size.width, -now.y * size.height, size.width, size.height);
   }
 
-  function paint(passed) {
+  function change(passed) {
     const share = isStill ? 1 : 1 - Math.exp(-passed * 3.2);
     if (!isStill) time.value += passed;
     let worst = 0;
     shown.forEach((id, i) => {
       const rack = racks.get(id);
+      if (rack.isStale) write(rack);
+      rack.isStale = false;
       settle(rack, share);
       const risk = rack.own.uRisk.value;
       worst = Math.max(worst, risk);
@@ -239,6 +242,9 @@ export function createHall(host, { onPick, isStill = false, hasBackdrop = false 
       traffic.value[i] = 0;
     }
     aim(share, worst);
+  }
+  function paint(passed) {
+    change(passed);
     renderer.render(scene, camera);
   }
 
@@ -249,17 +255,22 @@ export function createHall(host, { onPick, isStill = false, hasBackdrop = false 
   let isSeen = false;
   let request = 0;
   let last = 0;
-  const watch = { pictures: 0, spent: 0 };
+  const watch = { pictures: 0, spent: 0, hasStalled: false };
+  const watchAgain = () => Object.assign(watch, { pictures: 0, spent: 0, hasStalled: false });
   function fit() {
     renderer.setPixelRatio(sharpness);
     renderer.setSize(size.width, size.height, false);
     scale.value = size.height * sharpness * 2.2;
   }
-  function slowDown() {
+  function slowDown(isVerySlow) {
     if (sharpness > LEAST_SHARP) {
-      sharpness = Math.max(LEAST_SHARP, sharpness * 0.78);
+      sharpness = isVerySlow ? LEAST_SHARP : Math.max(LEAST_SHARP, sharpness * 0.78);
       fit();
-    } else isResting = true;
+    } else {
+      isResting = true;
+      refresh();
+    }
+    tell();
   }
   function loop(at) {
     if (isResting) return;
@@ -268,35 +279,66 @@ export function createHall(host, { onPick, isStill = false, hasBackdrop = false 
     if (!size || passed < PAUSE) return;
     last = at;
     paint(Math.min(0.1, passed / 1000));
-    // A long pause comes from the browser, for example after another tab was in front.
-    if (passed > 400) return;
+    // A single long pause comes from the browser, for example after another tab was in
+    // front. Several of them mean that this computer cannot keep up.
+    const isPause = passed > 400 && !watch.hasStalled;
+    watch.hasStalled = passed > 400;
+    if (isPause) return;
     watch.pictures += 1;
     watch.spent += passed;
-    if (watch.pictures < WATCHED) return;
-    if (watch.spent / watch.pictures > SLOW) slowDown();
-    Object.assign(watch, { pictures: 0, spent: 0 });
+    if (watch.pictures < WATCHED.pictures && (watch.spent < WATCHED.most || watch.pictures < 3)) return;
+    const average = watch.spent / watch.pictures;
+    if (average > SLOW) slowDown(average > VERY_SLOW);
+    watchAgain();
   }
   function run() {
     cancelAnimationFrame(request);
     if (!isSeen || isResting || document.hidden) return;
     last = performance.now();
-    Object.assign(watch, { pictures: 0, spent: 0 });
+    watchAgain();
     request = requestAnimationFrame(loop);
   }
-  // Without motion, each change is drawn once, in its final place.
-  function refresh() {
-    if (!isResting || !size || !shown.length) return;
+
+  // Without motion, each change is drawn once, in its final place. If that takes long and
+  // changes come quickly, as in a replay, it skips some, so that the page stays usable.
+  let waiting = 0;
+  let isFree = 0;
+  function drawStill() {
+    waiting = 0;
+    const begin = performance.now();
+    // The first time places the camera, and then the lights turn towards it.
+    change(10);
     paint(10);
-    // The first one has placed the camera, and the lights turn towards it.
-    paint(10);
+    // Waits until the picture is finished. Only then it is known how long it took.
+    context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, new Uint8Array(4));
+    const took = performance.now() - begin;
+    isFree = begin + took * 4;
+    if (took > VERY_SLOW && sharpness > LEAST_SHARP) {
+      sharpness = LEAST_SHARP;
+      fit();
+      paint(10);
+    }
   }
+  function refresh() {
+    if (!isResting || !size || !shown.length || waiting) return;
+    const wait = isFree - performance.now();
+    if (wait <= 0) drawStill();
+    else waiting = setTimeout(drawStill, wait);
+  }
+  // For the tests: whether it moves, and if not, why.
+  function tell() {
+    canvas.dataset.motion = isStill ? 'still' : isResting ? 'too slow' : 'moving';
+  }
+  tell();
 
   const resizing = new ResizeObserver(([{ contentRect: { width, height } }]) => {
     if (!width || !height) return;
     size = { width, height };
     fit();
-    if (shown.length) paint(isStill ? 10 : 0);
-    refresh();
+    // A new size empties the picture, so this one cannot wait.
+    if (!shown.length) return;
+    if (isResting) drawStill();
+    else paint(0);
   });
   const watching = new IntersectionObserver(([{ isIntersecting }]) => {
     isSeen = isIntersecting;
@@ -358,7 +400,7 @@ export function createHall(host, { onPick, isStill = false, hasBackdrop = false 
   let isGone = false;
   document.fonts?.load('600 40px "Archivo Variable"').then(() => {
     if (isGone) return;
-    for (const rack of racks.values()) write(rack);
+    for (const rack of racks.values()) rack.isStale = true;
     refresh();
   });
 
@@ -383,7 +425,7 @@ export function createHall(host, { onPick, isStill = false, hasBackdrop = false 
         const text = [data.name, data.risk, ...data.units.map((unit) => unit.text)].join('|');
         if (rack.written !== text) {
           rack.written = text;
-          write(rack);
+          rack.isStale = true;
         }
         if (isNew) settle(rack, 1);
       });
@@ -415,6 +457,7 @@ export function createHall(host, { onPick, isStill = false, hasBackdrop = false 
     dispose() {
       isGone = true;
       cancelAnimationFrame(request);
+      clearTimeout(waiting);
       resizing.disconnect();
       watching.disconnect();
       document.removeEventListener('visibilitychange', run);

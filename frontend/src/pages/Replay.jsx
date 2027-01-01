@@ -24,6 +24,7 @@ const DAY = 24 * 60 * MINUTE;
 const isNear = (openedAt, time) => Math.abs(new Date(openedAt) - time) < 3 * 60 * MINUTE;
 // How many milliseconds a minute of the past takes.
 const PACES = { slow: 600, normal: 250, fast: 80 };
+const MOST_SKIPPED = 10;
 const SPEEDS = { slow: 'Slow', normal: 'Normal', fast: 'Fast' };
 const MARKS = { quiet: ['●', 'text-good'], warn: ['▲', 'text-warn'], bad: ['■', 'text-bad'] };
 
@@ -101,9 +102,18 @@ function Player({ address, servers, chosen, data, first, startsPlaying, linkTo, 
   const isPlaying = wantsPlay && minute < steps - 1;
   useEffect(() => {
     if (!isPlaying) return undefined;
-    const timer = setTimeout(() => setAt(minute + 1), PACES[speed]);
-    return () => clearTimeout(timer);
-  }, [isPlaying, minute, speed]);
+    const pace = PACES[speed];
+    let last = performance.now();
+    // A computer that cannot draw every minute in time skips some, so that the replay
+    // takes as long everywhere. After a break, as in a hidden tab, it goes on slowly.
+    const timer = setInterval(() => {
+      const passed = Math.floor((performance.now() - last) / pace);
+      if (passed < 1) return;
+      last += passed * pace;
+      setAt((now) => now + Math.min(passed, MOST_SKIPPED));
+    }, pace / 4);
+    return () => clearInterval(timer);
+  }, [isPlaying, speed]);
 
   const past = useMemo(() => servers.map((server) => serverAt(server, data.servers[server.id], minute)), [servers, data, minute]);
   const shown = past.find(({ id }) => id === chosen.id);
