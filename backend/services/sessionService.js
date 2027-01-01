@@ -12,7 +12,8 @@ const isHttps = config.frontendOrigin.startsWith('https://');
 const COOKIE = isHttps ? '__Host-sentinel_session' : 'sentinel_session';
 const cookieOptions = { httpOnly: true, secure: isHttps, sameSite: 'lax', path: '/' };
 
-const SEVEN_DAYS_IN_SECONDS = 7 * 24 * 60 * 60;
+const DAY_IN_SECONDS = 24 * 60 * 60;
+const SEVEN_DAYS_IN_SECONDS = 7 * DAY_IN_SECONDS;
 const tokenOptions = { issuer: 'sentinel-ai', audience: 'sentinel-dashboard' };
 
 function createToken(user) {
@@ -34,6 +35,14 @@ function readToken(token) {
 
 export function startSession(res, user) {
   res.cookie(COOKIE, createToken(user), { ...cookieOptions, maxAge: SEVEN_DAYS_IN_SECONDS * 1000 });
+}
+
+// Someone who keeps coming back stays signed in. Once a day is enough, and it matters:
+// an answer that renews the session can arrive after the one that ends it, and would
+// then sign the user in again.
+export function renewSession(req, res, user) {
+  const { iat } = readToken(readCookie(req, COOKIE));
+  if (Date.now() / 1000 - iat > DAY_IN_SECONDS) startSession(res, user);
 }
 
 export const endSession = (res) => res.clearCookie(COOKIE, cookieOptions);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { pbkdf2Sync } from 'node:crypto';
-import { after, test } from 'node:test';
+import { after, mock, test } from 'node:test';
 import { APP_URL, pause, PASSWORD, READING, sessionOf, startBackend, startMailServer, until } from './helpers.js';
 
 const mailServer = await startMailServer();
@@ -16,6 +16,7 @@ const { default: passport } = await import('passport');
 const { query } = await import('../config/db.js');
 const { addDemoServer, getDemoUser } = await import('../services/demoService.js');
 const { findServerByApiKey } = await import('../services/monitoringService.js');
+const { createSessionCookie } = await import('../services/sessionService.js');
 
 after(async () => {
   await backend.stop();
@@ -74,6 +75,21 @@ test('a session is a cookie that scripts cannot read, and nothing else reveals i
   assert.equal(await whoIs(''), null);
   assert.equal((await call('GET', '/api/servers')).status, 401);
   assert.equal(sessionOf(await call('POST', '/auth/logout', { session })), 'sentinel_session=');
+});
+
+test('a session is renewed once a day, and not by every request, which could undo a sign-out', async () => {
+  const { user } = (await call('POST', '/auth/signup', { body: { name: 'Regular', email: 'regular@example.test', password: PASSWORD } })).data;
+  const { rows: [row] } = await query('SELECT * FROM users WHERE id = $1', [user.id]);
+  const visit = async (daysAgo) => {
+    mock.timers.enable({ apis: ['Date'], now: Date.now() - daysAgo * 24 * 60 * 60 * 1000 });
+    const session = createSessionCookie(row);
+    mock.timers.reset();
+    const answer = await call('GET', '/auth/me', { session });
+    return [answer.data.user?.name, answer.headers.getSetCookie().length];
+  };
+  assert.deepEqual(await visit(0), ['Regular', 0]);
+  assert.deepEqual(await visit(2), ['Regular', 1]);
+  assert.deepEqual(await visit(8), [undefined, 0]);
 });
 
 test('a wrong password is refused, and says no more than an unknown address', async () => {

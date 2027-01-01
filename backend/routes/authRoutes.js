@@ -10,7 +10,7 @@ import { describeUser, requestPasswordReset, resetPassword, signIn, signUp, veri
 import { getDemoUser, isDemoEnabled } from '../services/demoService.js';
 import { logger } from '../services/logger.js';
 import { isMailAvailable } from '../services/mailService.js';
-import { endSession, findSessionUser, startSession } from '../services/sessionService.js';
+import { endSession, findSessionUser, renewSession, startSession } from '../services/sessionService.js';
 
 const router = express.Router();
 
@@ -40,10 +40,9 @@ function sendSignedIn(res, user, status = 200) {
 }
 
 // Also answers visitors who are not signed in, because every page asks this first.
-// Someone who keeps coming back stays signed in: each visit renews the seven days.
 router.get('/me', async (req, res) => {
   const user = await findSessionUser(req);
-  if (user) startSession(res, user);
+  if (user) renewSession(req, res, user);
   res.json({ success: true, user: describeUser(user) });
 });
 
