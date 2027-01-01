@@ -153,7 +153,7 @@ export default function Chart({ title, series, unit, history, hover, onHover, he
         </div>
         <span className="mt-2 pr-2.5 text-right">{axis.name}</span>
         <div className="relative mt-2 h-5" aria-hidden="true">
-          {marks.map(({ position, label }) => <span key={position} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: percent(position) }}>{label}</span>)}
+          {marks.map(({ position, label }) => <span key={position} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `clamp(1.25rem, ${percent(position)}, 100% - 1.25rem)` }}>{label}</span>)}
         </div>
       </div>
       <ul className="mt-3 flex flex-wrap justify-center gap-x-6 gap-y-1 pl-8 text-muted">
