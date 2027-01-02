@@ -66,28 +66,33 @@ test('charts can be read with the keyboard, and show breaks', async ({ page }) =
   await expect(chart).toHaveAttribute('aria-valuetext', /: CPU [\d.]+%/);
 });
 
-test('pages move, but hold still for people who want less motion', async ({ page }) => {
-  const canvas = page.locator('canvas');
-  const movesOnItsOwn = async () => {
-    // Otherwise a style that hides the text cursor is added, and the site refuses it.
-    const before = await canvas.screenshot({ caret: 'initial' });
-    await page.waitForTimeout(700);
-    return !before.equals(await canvas.screenshot({ caret: 'initial' }));
-  };
-  await page.goto('/');
-  const cannotDraw = page.getByText('This browser cannot draw the 3D view.');
-  await expect(canvas.or(cannotDraw)).toBeVisible();
-  test.skip(await cannotDraw.isVisible(), 'this browser has no WebGL');
-  // The picture is drawn again when the servers and the typeface arrive, but then it rests.
-  await expect.poll(movesOnItsOwn).toBe(false);
-  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+test.describe('pictures of the page', () => {
+  // To take a picture, Playwright adds a style to the page in Safari's engine, and the
+  // site's security rules refuse it. Every other test runs with those rules.
+  test.use({ bypassCSP: true });
 
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.reload();
-  await expect(canvas).toBeVisible();
-  // A computer without a graphics chip may be too slow. Then the hall has to notice it.
-  const isTooSlow = async () => (await canvas.getAttribute('data-motion')) === 'too slow';
-  await expect.poll(async () => (await movesOnItsOwn()) || isTooSlow(), { timeout: 30_000 }).toBe(true);
+  test('pages move, but hold still for people who want less motion', async ({ page }) => {
+    const canvas = page.locator('canvas');
+    const movesOnItsOwn = async () => {
+      const before = await canvas.screenshot();
+      await page.waitForTimeout(700);
+      return !before.equals(await canvas.screenshot());
+    };
+    await page.goto('/');
+    const cannotDraw = page.getByText('This browser cannot draw the 3D view.');
+    await expect(canvas.or(cannotDraw)).toBeVisible();
+    test.skip(await cannotDraw.isVisible(), 'this browser has no WebGL');
+    // The picture is drawn again when the servers and the typeface arrive, but then it rests.
+    await expect.poll(movesOnItsOwn).toBe(false);
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.reload();
+    await expect(canvas).toBeVisible();
+    // A computer without a graphics chip may be too slow. Then the hall has to notice it.
+    const isTooSlow = async () => (await canvas.getAttribute('data-motion')) === 'too slow';
+    await expect.poll(async () => (await movesOnItsOwn()) || isTooSlow(), { timeout: 30_000 }).toBe(true);
+  });
 });
 
 test('a visitor sees what is usual, how a decision is made, and practises a failure', async ({ page }) => {
