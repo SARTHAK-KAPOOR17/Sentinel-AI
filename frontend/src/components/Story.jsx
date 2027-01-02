@@ -80,12 +80,13 @@ function Trace({ step }) {
   );
 }
 
+// Beside the hall, the first chapter keeps to its half, left of the server in trouble.
 function Chapter({ name, place, isFirst = false, children }) {
   const [from, to] = CHAPTERS[name];
   const isOn = place >= from && place < to;
   return (
     <div
-      className={`absolute left-[clamp(1.25rem,5vw,5rem)] transition-[opacity,translate,visibility] duration-500 max-[56.24rem]:bottom-[17svh] ${isFirst ? 'w-[min(50rem,calc(100%-2.5rem))] min-[56.25rem]:top-1/2 min-[56.25rem]:-translate-y-1/2' : `w-[min(31rem,calc(100%-2.5rem))] min-[56.25rem]:top-[min(17rem,28svh)] ${isOn ? '' : 'translate-y-6'}`} ${isOn ? '' : 'invisible opacity-0'}`}
+      className={`absolute left-[clamp(1.25rem,5vw,5rem)] transition-[opacity,translate,visibility] duration-500 max-[56.24rem]:bottom-[17svh] ${isFirst ? 'w-[min(50rem,calc(100%-2.5rem))] min-[56.25rem]:w-[min(54rem,47vw)] min-[56.25rem]:top-1/2 min-[56.25rem]:-translate-y-1/2' : `w-[min(31rem,calc(100%-2.5rem))] min-[56.25rem]:top-[min(17rem,28svh)] ${isOn ? '' : 'translate-y-6'}`} ${isOn ? '' : 'invisible opacity-0'}`}
     >
       {children}
     </div>
@@ -130,7 +131,7 @@ function Failure({ start }) {
         <Hall racks={racks} selectedId={isForward ? FAILING : null} view={view} hasBackdrop className="absolute inset-0 -z-20" />
         <div className="shade absolute inset-0 -z-10" />
         <Chapter name="open" place={place} isFirst>
-          <h1 className="wide text-[clamp(2.7rem,min(7.4vw,13svh),7.4rem)] leading-[0.98] font-extrabold">Catch the failure before your users do.</h1>
+          <h1 className="wide text-[clamp(2.7rem,min(7.4vw,13svh),7.4rem)] leading-[0.98] min-[56.25rem]:text-[clamp(2.7rem,min(6.7vw,13svh),7.4rem)] font-extrabold">Catch the failure before your users do.</h1>
           <p className="mt-5 max-w-[36rem] text-xl text-[#d9d2f3]">Sentinel watches real machines, scores how close each one is to trouble, and says what to do about it.</p>
           <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3 text-muted">{start}<span>or scroll to see how this one failed</span></div>
         </Chapter>
