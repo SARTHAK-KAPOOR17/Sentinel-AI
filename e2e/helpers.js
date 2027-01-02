@@ -22,6 +22,10 @@ export const test = base.extend({
 export const title = (page) => page.getByRole('heading', { level: 1 });
 // The parts of the dashboard that show the chosen server, and all servers.
 export const chosenServer = (page) => page.getByRole('region', { name: 'Selected server' });
+// A server of the demo, on the start page.
+export const realServer = (page, name) => page.getByRole('listitem').filter({ hasText: name });
+// The same server in short, beside the 3D view.
+export const inShort = (page) => page.getByRole('region', { name: 'In short' });
 export const fleet = (page) => page.getByRole('region', { name: 'Server fleet' });
 
 let count = 0;
@@ -45,7 +49,7 @@ export async function signIn(page, email, password) {
 
 export async function openDemo(page) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'View the live demo' }).click();
+  await page.getByRole('button', { name: 'Open the live demo' }).first().click();
   await expect(chosenServer(page)).toContainText('db-01');
 }
 

@@ -1,19 +1,18 @@
 import { use, useState } from 'react';
-import { Link, NavLink } from 'react-router';
+import { Link, NavLink, useLocation } from 'react-router';
 import { SOURCE_URL } from '../api.js';
+import { useTheme } from '../lib/theme.js';
 import useTitle from '../lib/useTitle.js';
 import { LiveContext, signOut, useServers, useSignedInUser } from '../queries.js';
-import Button, { buttonClass } from './Button.jsx';
+import Button from './Button.jsx';
+import { useTour } from './Tour.jsx';
 
 function LiveSign() {
   const isLive = use(LiveContext);
   return (
-    <p role="status" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-sky-400/30 bg-slate-900/80 px-4 font-extrabold text-slate-300">
-      <span className="relative grid size-2.5 place-items-center">
-        {isLive ? <span className="absolute size-full animate-ping rounded-full bg-green-500" /> : null}
-        <span className={`relative size-full rounded-full ${isLive ? 'bg-green-500' : 'bg-red-500'}`} />
-      </span>
-      {isLive ? 'Live' : 'Disconnected'}
+    <p role="status" className="flex items-center gap-1.5 whitespace-nowrap">
+      <span className={`text-xs ${isLive ? 'text-good' : 'text-warn'}`} aria-hidden="true">{isLive ? '●' : '▲'}</span>
+      <span className={isLive ? 'xl:max-[90rem]:sr-only' : ''}>{isLive ? 'Live' : 'Disconnected'}</span>
     </p>
   );
 }
@@ -21,63 +20,80 @@ function LiveSign() {
 function Avatar({ user }) {
   const [hasFailed, setFailed] = useState(false);
   if (user.picture && !hasFailed) {
-    return <img src={user.picture} alt="" width="24" height="24" className="-ml-1.5 size-6 rounded-full" onError={() => setFailed(true)} />;
+    return <img src={user.picture} alt="" width="24" height="24" className="size-6 rounded-full" onError={() => setFailed(true)} />;
   }
-  return <span className="-ml-1.5 grid size-6 place-items-center rounded-full bg-cyan-400/25 text-sm text-cyan-100" aria-hidden="true">{user.name.trim()[0]?.toUpperCase()}</span>;
+  return <span className="grid size-6 place-items-center rounded-full bg-wash text-sm" aria-hidden="true">{user.name.trim()[0]?.toUpperCase()}</span>;
 }
 
-const linkTo = `${buttonClass()} aria-[current=page]:border-cyan-300/60 aria-[current=page]:bg-cyan-400/15`;
+const PAGES = [['/replay', 'Replay'], ['/decisions', 'Decisions'], ['/parameters', 'Parameters'], ['/lab', 'Lab'], ['/how', 'How it works']];
+const linkTo = 'inline-flex min-h-10 items-center gap-2 rounded-md px-2.5 font-medium whitespace-nowrap xl:max-[90rem]:px-2 text-muted transition-colors hover:text-ink aria-[current=page]:bg-wash aria-[current=page]:text-ink';
+const WIDTH = 'mx-auto w-full max-w-[97.5rem] px-[clamp(1rem,4vw,4rem)]';
 
-function Navigation({ user }) {
-  const open = useServers().data?.flatMap(({ alerts }) => alerts).length;
+// Stays at the top of every page after signing in. The chosen server comes along to the
+// pages that show one.
+function TopBar({ serverId }) {
+  const user = useSignedInUser();
+  const { start } = useTour();
+  const [theme, changeTheme] = useTheme();
+  const { pathname } = useLocation();
+  const servers = useServers().data;
+  const open = servers?.flatMap(({ alerts }) => alerts).length;
+  const hasServers = Boolean(servers?.length);
+  const isDemo = user.role === 'demo';
+  const isLivePage = pathname === '/dashboard' || (pathname.startsWith('/servers/') && pathname !== '/servers/new');
   return (
-    <>
-      <NavLink to="/dashboard" className={linkTo}>Dashboard</NavLink>
-      <NavLink to="/alerts" className={linkTo}>
-        Alerts
-        {open ? <span className="grid h-5.5 min-w-5.5 place-items-center rounded-full bg-orange-200 px-1.5 text-sm text-orange-900">{open}<span className="sr-only"> open</span></span> : null}
-      </NavLink>
-      {user.role === 'demo' ? null : <NavLink to="/account" className={linkTo}><Avatar user={user} />Account</NavLink>}
-    </>
+    <div className="sticky top-0 z-20 border-b border-line bg-page">
+      <div className={`flex min-h-16 flex-wrap items-center gap-x-2 gap-y-1 py-2.5 ${WIDTH}`}>
+        <Link to="/dashboard" className="wide mr-5 text-[1.3125rem] xl:max-[90rem]:mr-2 max-sm:mr-0 max-sm:text-lg font-[750]">Sentinel</Link>
+        <nav aria-label="Main" className="relative flex min-w-0 gap-1 overflow-x-auto max-xl:order-last max-xl:w-full">
+          <Link to={serverId && !isLivePage ? `/servers/${serverId}` : '/dashboard'} aria-current={isLivePage ? 'page' : undefined} className={linkTo}>Live</Link>
+          {PAGES.map(([path, label]) => <NavLink key={path} to={{ pathname: path, search: serverId && path !== '/how' ? `?server=${serverId}` : '' }} className={linkTo}>{label}</NavLink>)}
+          <NavLink to="/alerts" className={linkTo}>
+            Alerts
+            {open ? <span className="grid h-5.5 min-w-5.5 place-items-center rounded-full bg-warn px-1.5 text-sm font-semibold text-page">{open}<span className="sr-only"> open</span></span> : null}
+          </NavLink>
+          {isDemo ? null : <NavLink to="/account" className={linkTo}><Avatar user={user} />Account</NavLink>}
+        </nav>
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2.5">
+          <span className="mr-1 max-sm:sr-only"><LiveSign /></span>
+          {hasServers ? <Button look="primary" onClick={start} title="A walkthrough of the pages" className="max-sm:px-2.5">Present</Button> : null}
+          <Button onClick={changeTheme} title={`Change to the ${theme === 'light' ? 'dark' : 'light'} look`} className="max-sm:px-2.5">{theme === 'light' ? 'Dark' : 'Light'}</Button>
+          <Button onClick={signOut} className="max-sm:px-2.5">{isDemo ? 'Leave' : 'Sign out'}{isDemo ? <span className="sr-only"> the demo</span> : null}</Button>
+        </div>
+      </div>
+    </div>
   );
 }
 
-// The large panel at the top of every page after signing in.
-function Header({ title, text, note, actions }) {
-  const user = useSignedInUser();
-  // Short titles stay on one line beside the buttons. Long names need more room.
-  const size = title.length > 24 ? 'text-4xl' : 'text-[clamp(2.65rem,4.4vw,5.25rem)] xl:whitespace-nowrap';
+// The title of a page, with the one sentence that matters, and what can be done here.
+export function Heading({ title, text, note, actions, className = '' }) {
   return (
-    <header className="flex animate-rise flex-wrap items-center justify-between gap-x-8 gap-y-6 rounded-[18px] border border-line bg-surface p-6 sm:p-8.5 xl:min-h-48 xl:flex-nowrap">
-      <div className="max-w-205 min-w-0 flex-1 basis-90 xl:min-w-min">
-        <p className="eyebrow tracking-[0.08em] text-accent [text-shadow:0_0_18px_rgb(34_211_238/0.42)]">Sentinel AI Command Center</p>
-        <h1 className={`mt-1 bg-linear-135 from-white via-cyan-300 to-violet-400 bg-clip-text pb-1 font-display leading-none font-black wrap-anywhere text-transparent ${size}`}>{title}</h1>
-        {text ? <p className="mt-3 text-[1.08rem] leading-relaxed font-semibold text-[#b9c7d8]">{text}</p> : null}
-        {note ? <p className="mt-1 text-muted">{note}</p> : null}
-      </div>
-      <nav aria-label="Main" className="flex flex-wrap items-center gap-3 xl:justify-end">
-        <LiveSign />
-        {actions}
-        <Navigation user={user} />
-        <Button onClick={signOut}>{user.role === 'demo' ? 'Leave the demo' : 'Sign out'}</Button>
-      </nav>
+    <header className={className}>
+      <h1 className={`wide max-w-[20ch] leading-none font-extrabold wrap-anywhere ${title.length > 40 ? 'text-[clamp(2rem,3.6vw,3.5rem)]' : 'text-[clamp(2.2rem,5.2vw,5rem)]'}`}>{title}</h1>
+      {text ? <p className="mt-5 max-w-[62ch] text-lg text-muted">{text}</p> : null}
+      {note ? <p className="mt-1 text-muted">{note}</p> : null}
+      {actions ? <div className="mt-6 flex flex-wrap gap-3">{actions}</div> : null}
     </header>
   );
 }
 
-export default function Page({ tab, children, ...header }) {
-  useTitle(tab ?? header.title);
+// "stage" replaces the title by something that fills the width of the window.
+export default function Page({ tab, stage, serverId, children, ...heading }) {
+  useTitle(tab ?? heading.title);
   return (
-    <div className="mx-auto w-[min(100rem,100%-1.25rem)] space-y-4 pt-4 pb-8 sm:w-[min(100rem,100%-2.75rem)] sm:space-y-6 sm:pt-7">
-      <Header {...header} />
-      {children}
-      <footer>
-        <nav aria-label="More" className="flex flex-wrap justify-center gap-x-8 text-muted">
-          <a href={SOURCE_URL} className="inline-flex min-h-11 items-center hover:text-ink hover:underline">Source code on GitHub</a>
-          <Link to="/privacy" className="inline-flex min-h-11 items-center hover:text-ink hover:underline">Privacy</Link>
-        </nav>
-      </footer>
-    </div>
+    <>
+      <TopBar serverId={serverId} />
+      {stage ?? <div className={`pt-8 sm:pt-11 ${WIDTH}`}><Heading {...heading} /></div>}
+      <div className={`space-y-16 pt-8 pb-10 sm:space-y-20 ${WIDTH}`}>
+        {children}
+        <footer>
+          <nav aria-label="More" className="flex flex-wrap gap-x-8 text-muted">
+            <a href={SOURCE_URL} className="inline-flex min-h-11 items-center hover:text-ink hover:underline">Source code on GitHub</a>
+            <Link to="/privacy" className="inline-flex min-h-11 items-center hover:text-ink hover:underline">Privacy</Link>
+          </nav>
+        </footer>
+      </div>
+    </>
   );
 }
 

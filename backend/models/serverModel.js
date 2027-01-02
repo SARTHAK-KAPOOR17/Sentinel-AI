@@ -110,6 +110,19 @@ export async function summarizeReadings(serverId, since, stepSeconds) {
   return result.rows;
 }
 
+const PER_MINUTE = [...MEASURED, 'processes'].map((name) => `round(avg(${name})::numeric, 1)::float8 AS "${name}"`).join(', ');
+
+// Returns the average of each minute that has readings, for several servers.
+export async function listMinutes(serverIds, from, to) {
+  const result = await db.query(
+    `SELECT server_id, date_trunc('minute', recorded_at) AS time, ${PER_MINUTE}, round(max(uptime_hours)::numeric, 1)::float8 AS "uptimeHours"
+     FROM telemetry WHERE server_id = ANY($1::uuid[]) AND recorded_at >= $2 AND recorded_at < $3
+     GROUP BY 1, 2`,
+    [serverIds, from, to]
+  );
+  return result.rows;
+}
+
 // Averages the readings of each minute, and returns the highest of these averages for
 // every server and step.
 export async function findWorstMinutes(serverIds, since, stepSeconds) {

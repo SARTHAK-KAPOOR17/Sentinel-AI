@@ -2,6 +2,7 @@ import { Suspense, useEffect } from 'react';
 import { Outlet } from 'react-router';
 import Loading from './components/Loading.jsx';
 import Main from './components/Main.jsx';
+import Tour from './components/Tour.jsx';
 import { describeServers } from './lib/words.js';
 import { useLiveUpdates } from './live.js';
 import { LiveContext, useServers } from './queries.js';
@@ -23,9 +24,11 @@ export default function SignedIn() {
     <LiveContext value={isLive}>
       <Announcer />
       <Main>
-        <Suspense fallback={<Loading />}>
-          <Outlet />
-        </Suspense>
+        <Tour>
+          <Suspense fallback={<Loading />}>
+            <Outlet />
+          </Suspense>
+        </Tour>
       </Main>
     </LiveContext>
   );

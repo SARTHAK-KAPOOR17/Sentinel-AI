@@ -6,15 +6,19 @@
 
 Sentinel AI watches your machines, and tells you in plain words whether they are fine, or what is wrong and what to do. A small Python agent on each machine reports its CPU, memory, disk, network and temperature. The backend stores the readings in PostgreSQL, scores each machine's risk, opens alerts, and brings every change to the open pages at once.
 
-**[See it live](https://sentinel-sarthak.malaysiawest.cloudapp.azure.com)** and choose *View the live demo*. It shows the server it runs on, and needs no account.
+**[See it live](https://sentinel-sarthak.malaysiawest.cloudapp.azure.com)** and choose *Open the live demo*. It shows the server it runs on, and needs no account.
 
-![The dashboard with three sample servers. At the top, it says that db-01 needs attention because of its memory, and what to do. Below are the numbers of all servers, then the health and the present values of db-01.](docs/images/dashboard.webp)
+![The live page with three sample servers as racks in a dark 3D hall. The rack of db-01 glows because its memory is almost full. Beside it are its risk, the reasons, and what each fix would change.](docs/images/dashboard.webp)
 
 ## Features
 
 - **One sentence for all servers.** It says whether everything is fine. If not, it names the most urgent problem and what to do.
 - **Alerts that reach you.** One opens when the average of a minute crosses a limit, or when a machine falls silent. Serious ones are emailed, at most once an hour for the same problem, and once more when it is over.
 - **Live charts** that move with each new reading, and the history of an hour, a day, a week or a month: averages, peaks, breaks and availability, also as a table.
+- **A server hall in 3D.** Every rack is a real server, and its lamps are its readings. The hotter its colour, the higher its risk. It rests while nobody looks at it.
+- **Replay of past problems.** Go back to any moment of the last 30 days, and watch in the hall how a problem built up, minute by minute. Sentinel writes down what happened and when, and a link leads back to that exact moment. It uses the saved readings, nothing is simulated.
+- **Decisions that can be checked:** what the problem is, what causes it, and what each fix would change.
+- **Practice.** Simulate a memory leak or a stuck process in the browser, without touching a server.
 - **What-if test.** It works out how a server's risk score would change with more load, without touching the server.
 - **Reports** about a server, as a PDF or as text.
 - **Limits of your own** for each server, for example for a machine that always runs hot.
@@ -23,6 +27,8 @@ Sentinel AI watches your machines, and tells you in plain words whether they are
 - **Private accounts** with email and password, Google or GitHub. Forgotten passwords can be replaced by email, and other devices signed out.
 - **Works for everyone:** with the keyboard, with a screen reader and on a phone. The animations stop for people whose system asks for less motion. Automatic tests check this on every page.
 - **Public demo.** An optional read-only demo lets visitors look around without an account.
+
+![The replay of a sample server, db-01, in the middle of a memory problem. Below the hall is a line of its risk over two hours, with the alert and the chosen moment, and buttons to play it.](docs/images/replay.webp)
 
 ![Charts of the last 24 hours of a sample server: its use of CPU, memory and disk, network traffic, temperature and latency. The charts stop where the server did not report. A box beside the pointer shows the values of one moment.](docs/images/history.webp)
 
@@ -156,7 +162,7 @@ Windows does not show its temperature sensors to the agent, so this value is mis
 
 ## Risk score
 
-![Four panels about the sample server db-01: the check of each resource with its points, the risk score with the CPU use of the last minutes, a digital twin with rings for CPU, memory and disk, and a glowing globe that is yellow because the risk is elevated.](docs/images/risk.webp)
+![How Sentinel decided for the sample server db-01, in four steps: whether there is a problem, the points of each resource, the risk after each fix, and the advice. Beside them are the limits.](docs/images/risk.webp)
 
 The score is a set of rules, not a trained model. Each resource scores 60 at its warning limit and 85 at its critical one. The server gets the score of the resource that is closest to trouble.
 
@@ -202,6 +208,7 @@ The pages sign in through `/auth/signup` or `/auth/login`. Both set a session co
 | `GET` | `/api/activity` | The last 24 hours of all servers in one small answer |
 | `GET`, `PATCH`, `DELETE` | `/api/servers/:id` | Read, change or delete one server |
 | `GET` | `/api/servers/:id/history?range=24h` | Averages and peaks over `1h`, `24h`, `7d` or `30d`, and the availability. `live` returns the newest readings themselves |
+| `GET` | `/api/replay?from=2027-01-31T18:30:00Z` | The two hours after that moment for all servers: averages of each minute, and the alerts |
 | `GET` | `/api/servers/:id/what-if?cpu=20&ram=10` | The risk score with this much more load. Nothing is stored |
 | `POST` | `/api/servers/:id/rotate-key` | Replace the API key |
 | `GET` | `/api/alerts` | Alerts, newest first. Filter with `server`, `state=open` or `closed`, and continue with `before` |

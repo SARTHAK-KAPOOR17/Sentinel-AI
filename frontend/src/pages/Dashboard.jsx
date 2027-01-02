@@ -1,22 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import Button, { buttonClass, linkClass } from '../components/Button.jsx';
+import Explain from '../components/Explain.jsx';
 import Loading from '../components/Loading.jsx';
 import Page, { LoadError } from '../components/Page.jsx';
 import { DeleteServer, EditServer, ReplaceKey } from '../components/ServerDialogs.jsx';
 import ActiveAlerts from '../dashboard/ActiveAlerts.jsx';
-import Comparison from '../dashboard/Comparison.jsx';
-import DigitalTwin from '../dashboard/DigitalTwin.jsx';
-import Fleet from '../dashboard/Fleet.jsx';
+import Cockpit from '../dashboard/Cockpit.jsx';
+import Comparison, { LastDay } from '../dashboard/Comparison.jsx';
 import IncidentReport from '../dashboard/IncidentReport.jsx';
+import LastHour from '../dashboard/LastHour.jsx';
 import RiskChecks from '../dashboard/RiskChecks.jsx';
-import RiskCore from '../dashboard/RiskCore.jsx';
-import RiskRadar from '../dashboard/RiskRadar.jsx';
 import ServerPanel from '../dashboard/ServerPanel.jsx';
-import Summary from '../dashboard/Summary.jsx';
-import { wantsLessMotion } from '../lib/motion.js';
 import { downloadReport } from '../lib/report.js';
 import { summarize } from '../lib/summary.js';
+import useFault from '../lib/useFault.js';
 import { byUrgency, describeServers } from '../lib/words.js';
 import { useServers, useSignedInUser } from '../queries.js';
 
@@ -38,64 +36,49 @@ function Panels({ servers, user }) {
   // The most urgent server is shown first. It stays, even if another one gets more
   // urgent, so that the page does not change under the reader's eyes.
   const [first] = useState(() => servers.toSorted(byUrgency)[0].id);
-  const panel = useRef(null);
-  const shown = useRef(id);
-
-  // The fleet is far below the panel that it changes.
-  useEffect(() => {
-    if (shown.current === id) return;
-    shown.current = id;
-    panel.current?.focus({ preventScroll: true });
-    panel.current?.scrollIntoView({ behavior: wantsLessMotion() ? 'auto' : 'smooth' });
-  }, [id]);
-
   const canChange = user.role !== 'demo';
   const server = servers.find((one) => one.id === (id ?? first)) ?? (id ? null : servers[0]);
+  const play = useFault(server);
   if (!server) {
     return (
       <Page title="This server does not exist" text="It may have been deleted, or it belongs to another account." actions={<Link to="/dashboard" className={buttonClass('primary')}>See your servers</Link>} />
     );
   }
 
-  const { title, text } = describeServers(servers);
+  const { title, text } = describeServers(play.fault ? [play.shown] : servers);
   const hasData = server.status !== 'Pending';
   const OpenDialog = DIALOGS[dialog];
   const alerts = servers.flatMap((one) => one.alerts);
+  const report = () => downloadReport({ server, summary: summarize(servers), alerts, now: Date.now() });
   return (
     <Page
-      tab={id ? `${server.name}: ${server.status}` : title.replace(/\.$/, '')}
-      title="Server health, live"
-      text={`${title} ${text}`}
-      note={canChange ? null : <>You are viewing the read-only demo. <Link to="/account" className={linkClass}>Create an account</Link> to monitor your own servers.</>}
-      actions={
-        <>
-          {canChange ? <Link to="/servers/new" className={buttonClass('primary')}>Add server</Link> : null}
-          {hasData ? <Button look="primary" onClick={() => downloadReport({ server, summary: summarize(servers), alerts, now: Date.now() })}>Download PDF report</Button> : null}
-        </>
+      tab={id ? `${server.name}: ${server.status}` : describeServers(servers).title.replace(/\.$/, '')}
+      serverId={server.id}
+      stage={
+        <Cockpit
+          servers={servers}
+          selected={server}
+          play={play}
+          title={title}
+          text={play.fault ? 'Simulation: this happens only in your browser. The real server is not touched.' : text}
+          note={canChange ? null : <>You are viewing the read-only demo. <Link to="/account" className={linkClass}>Create an account</Link> to monitor your own servers.</>}
+          actions={canChange ? <Link to="/servers/new" className={buttonClass('primary')}>Add server</Link> : null}
+        />
       }
     >
-      <Summary servers={servers} />
-      <ServerPanel key={server.id} ref={panel} server={server} hasOthers={servers.length > 1} canChange={canChange} onOpen={setDialog} />
-      <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-[1.4fr_minmax(20rem,0.6fr)]">
-        <Fleet servers={servers} selected={server} />
-        <ActiveAlerts servers={servers} />
-      </div>
-      {hasData ? (
-        <>
-          <div className="grid gap-4 sm:gap-6 lg:grid-cols-[1.7fr_1.3fr]">
-            <RiskChecks server={server} />
-            <RiskRadar server={server} servers={servers} />
-          </div>
-          <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
-            <DigitalTwin server={server} />
-            <RiskCore server={server} />
-          </div>
-        </>
-      ) : null}
-      <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
+      <Explain title="How do I read the hall?">
+        <p>Each rack is one of your servers, and each row of lamps is one of its readings. The amber and the red mark on a row are its warning and its critical limit. The chosen server stands in front, and a click on another rack chooses that one.</p>
+        <p>Colour means risk, as on a thermal camera: violet is calm, red is a warning, and orange to almost white is critical. Then the rack trembles and the floor makes waves. The fans on top turn with the CPU, and the lights that run over the floor are network traffic.</p>
+      </Explain>
+      <LastHour servers={servers} selected={server} />
+      {hasData ? <RiskChecks server={server} /> : null}
+      <ServerPanel key={server.id} server={server} canChange={canChange} onOpen={setDialog} />
+      <ActiveAlerts servers={servers} aside={hasData ? <Button onClick={report}>Download report for {server.name}</Button> : null} />
+      <div className="grid items-start gap-16 lg:grid-cols-2">
+        <LastDay servers={servers} />
         <Comparison servers={servers} />
-        {hasData ? <IncidentReport key={server.id} server={server} servers={servers} reader={user.name} /> : null}
       </div>
+      {hasData ? <IncidentReport key={`report-${server.id}`} server={server} servers={servers} reader={user.name} /> : null}
       {OpenDialog ? <OpenDialog server={server} onClose={() => setDialog(null)} /> : null}
     </Page>
   );

@@ -21,9 +21,9 @@ function describeAvailability(availability) {
 function Table({ history, columns }) {
   const timeOf = TIMES[history.range] ?? formatMoment;
   return (
-    <div className="max-h-120 overflow-auto rounded-lg border border-slate-400/15" role="region" aria-label="Readings as a table" tabIndex={0}>
-      <table className="w-full text-right whitespace-nowrap tabular-nums">
-        <thead className="sticky top-0 bg-inset">
+    <div className="max-h-120 overflow-auto border-y border-line" role="region" aria-label="Readings as a table" tabIndex={0}>
+      <table className="w-full text-right whitespace-nowrap">
+        <thead className="sticky top-0 bg-page">
           <tr>
             <th scope="col" className="px-4 py-2.5 text-left font-semibold">Time</th>
             {columns.map(({ name, label }) => <th key={name} scope="col" className="px-4 py-2.5 font-semibold">{label}</th>)}
@@ -31,7 +31,7 @@ function Table({ history, columns }) {
         </thead>
         <tbody>
           {history.points.toReversed().map((point) => (
-            <tr key={point.time} className="border-t border-slate-400/15">
+            <tr key={point.time} className="border-t border-line">
               <th scope="row" className="px-4 py-1.5 text-left font-normal">{timeOf(point.time)}</th>
               {columns.map(({ name, unit }) => <td key={name} className="px-4 py-1.5">{formatValue(point[name], unit)}</td>)}
             </tr>
@@ -63,9 +63,9 @@ export default function History({ server }) {
   const charts = history ? CHARTS.filter(({ series }) => series.some(isMeasured)) : [];
 
   return (
-    <section aria-label="History" className="mt-5">
+    <section aria-label="History" className="mt-14">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <p className="text-slate-300">
+        <p className="text-muted">
           {history ? (charts.length ? describeAvailability(history.availability) : 'It did not report in this time.') : null}
         </p>
         <div className="flex flex-wrap gap-3">
@@ -75,13 +75,13 @@ export default function History({ server }) {
       </div>
       {error && !history ? <p role="alert" className="mt-4 text-bad">{error.message}</p> : null}
       {/* As high as the charts, so that nothing below them jumps when they arrive. */}
-      {!history && !error ? <div className="mt-4 h-192 lg:h-96" /> : null}
-      <div className={`mt-4 transition-opacity ${isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={isPlaceholderData}>
+      {!history && !error ? <div className="mt-8 h-192 lg:h-96" /> : null}
+      <div className={`mt-8 transition-opacity ${isPlaceholderData ? 'opacity-60' : ''}`} aria-busy={isPlaceholderData}>
         {charts.length && view === 'charts' ? (
-          <div className="grid gap-4 lg:grid-cols-2 lg:[&>:last-child:nth-child(odd)]:col-span-2">
+          <div className="grid gap-x-16 gap-y-12 lg:grid-cols-2 lg:[&>:last-child:nth-child(odd)]:col-span-2">
             {charts.map((chart) => (
-              <section key={chart.title} aria-label={chart.title} className="min-w-0 rounded-[22px] border border-line bg-surface p-4 sm:p-6">
-                <h3 className="mb-5 text-xl">{chart.title}</h3>
+              <section key={chart.title} aria-label={chart.title} className="min-w-0">
+                <h3 className="mb-5 text-xl font-semibold">{chart.title}</h3>
                 <Chart {...chart} history={history} hover={hover} onHover={point} />
               </section>
             ))}

@@ -61,6 +61,10 @@ export function useHistory(id, range) {
   });
 }
 
+// The past stays as it was. Only a period that is not over yet can still change.
+export const useReplay = (from, isOver) =>
+  useQuery({ queryKey: ['replay', from], queryFn: () => api.getReplay(from), enabled: from !== null, staleTime: isOver ? Infinity : 0, refetchInterval: isOver ? false : MINUTE, placeholderData: keepPreviousData });
+
 export const useAlerts = (filter) =>
   useInfiniteQuery({
     queryKey: ['alerts', filter],
@@ -80,7 +84,7 @@ export function setUser(user) {
 }
 
 // Loads the start page anew, so that nothing of the user stays in memory.
-export const leave = (notice) => window.location.assign(notice ? `/?notice=${notice}` : '/');
+export const leave = (notice) => window.location.assign(notice ? `/login?notice=${notice}` : '/');
 export const signOut = async () => {
   await api.signOut();
   leave();

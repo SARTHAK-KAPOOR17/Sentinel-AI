@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'react';
+import { useMemo } from 'react';
 import { formatClock, formatMoment, formatTime, formatValue } from '../lib/format.js';
 import { addBreaks, drawArea, drawBand, drawLine, findMarks, roundUp } from '../lib/plot.js';
 
@@ -62,9 +62,9 @@ function Row({ point, name, label, color, unit }) {
   return (
     <tr>
       <th scope="row" className="pr-4 text-left font-normal"><span className={`mr-2 inline-block size-2.5 rounded-full bg-current ${color}`} />{label}</th>
-      <td className="text-right font-bold tabular-nums">{value}</td>
+      <td className="text-right font-bold">{value}</td>
       {/* There is no room for it beside the pointer on a phone. */}
-      {peak ? <td className="pl-3 text-right text-sm text-muted tabular-nums max-sm:hidden">{peak}</td> : null}
+      {peak ? <td className="pl-3 text-right text-sm text-muted max-sm:hidden">{peak}</td> : null}
     </tr>
   );
 }
@@ -72,13 +72,13 @@ function Row({ point, name, label, color, unit }) {
 function Tooltip({ point, time, lines, unit, max, position }) {
   return (
     <>
-      <div className="absolute inset-y-0 border-l border-slate-300/70" style={{ left: percent(position) }} />
+      <div className="absolute inset-y-0 border-l border-ink" style={{ left: percent(position) }} />
       {lines.map(({ name, color }) =>
         Number.isFinite(point[name]) ? (
-          <span key={name} className={`absolute size-2.5 -translate-1/2 rounded-full border-2 border-white bg-current ${color}`} style={{ left: percent(position), top: percent(1 - Math.min(1, point[name] / max)) }} />
+          <span key={name} className={`absolute size-2.5 -translate-1/2 rounded-full border-2 border-page bg-current ${color}`} style={{ left: percent(position), top: percent(1 - Math.min(1, point[name] / max)) }} />
         ) : null
       )}
-      <div className={`absolute top-1 z-10 w-max rounded-xl border border-slate-400/20 bg-slate-900/95 px-3.5 py-2.5 whitespace-nowrap shadow-xl ${position > 0.5 ? '-ml-3 -translate-x-full' : 'ml-3'}`} style={{ left: percent(position) }}>
+      <div className={`absolute top-1 z-10 w-max rounded-md border border-edge bg-surface px-3.5 py-2.5 whitespace-nowrap ${position > 0.5 ? '-ml-3 -translate-x-full' : 'ml-3'}`} style={{ left: percent(position) }}>
         <p className="text-sm text-muted">{time}</p>
         <table><tbody>{lines.map((one) => <Row key={one.name} {...one} point={point} unit={unit} />)}</tbody></table>
       </div>
@@ -89,7 +89,6 @@ function Tooltip({ point, time, lines, unit, max, position }) {
 // One or more measured values over time. The step under the pointer is up to the
 // page, so that all its charts can show the same moment.
 export default function Chart({ title, series, unit, history, hover, onHover, height = 'h-60' }) {
-  const gradient = useId();
   const { range } = history;
   const points = useMemo(() => (range === 'live' ? addBreaks(history.points) : history.points), [history, range]);
   const { lines, max } = useMemo(() => draw(points, series, unit), [points, series, unit]);
@@ -118,7 +117,7 @@ export default function Chart({ title, series, unit, history, hover, onHover, he
       <div className="grid grid-cols-[2.75rem_1fr] text-sm text-muted">
         <div className={`relative text-right ${height}`} aria-hidden="true">
           {GRID.map((share) => (
-            <span key={share} className="absolute right-2.5 -translate-y-1/2 tabular-nums" style={{ top: percent(1 - share) }}>
+            <span key={share} className="absolute right-2.5 -translate-y-1/2" style={{ top: percent(1 - share) }}>
               {(share * max) / axis.divisor}{axis.sign}
             </span>
           ))}
@@ -138,17 +137,13 @@ export default function Chart({ title, series, unit, history, hover, onHover, he
           onPointerMove={follow}
           onPointerLeave={() => onHover(null)}
         >
-          {GRID.map((share) => <div key={share} className="absolute inset-x-0 border-t border-dashed border-slate-700" style={{ top: percent(share) }} />)}
-          {marks.map(({ position }) => <div key={position} className="absolute inset-y-0 border-l border-dashed border-slate-700" style={{ left: percent(position) }} />)}
+          {GRID.map((share) => <div key={share} className="absolute inset-x-0 border-t border-dashed border-line" style={{ top: percent(share) }} />)}
+          {marks.map(({ position }) => <div key={position} className="absolute inset-y-0 border-l border-dashed border-line" style={{ left: percent(position) }} />)}
           {/* Another range is drawn anew, from left to right. */}
           <svg key={range} viewBox={`0 0 ${steps} 100`} preserveAspectRatio="none" className="absolute inset-0 size-full animate-draw overflow-visible" aria-hidden="true">
             {lines.map(({ name, color, line, area, band }) => (
               <g key={name} className={color}>
-                <linearGradient id={`${gradient}${name}`} x1="0" y1="0" x2="0" y2="100" gradientUnits="userSpaceOnUse">
-                  <stop offset="0" stopColor="currentColor" stopOpacity="0.55" />
-                  <stop offset="1" stopColor="currentColor" stopOpacity="0.03" />
-                </linearGradient>
-                <path d={area} fill={`url(#${gradient}${name})`} />
+                <path d={area} fill="currentColor" opacity="0.18" />
                 <path d={band} fill="currentColor" opacity="0.22" />
                 <path d={line} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
               </g>
@@ -158,14 +153,14 @@ export default function Chart({ title, series, unit, history, hover, onHover, he
         </div>
         <span className="mt-2 pr-2.5 text-right">{axis.name}</span>
         <div className="relative mt-2 h-5" aria-hidden="true">
-          {marks.map(({ position, label }) => <span key={position} className="absolute -translate-x-1/2 whitespace-nowrap tabular-nums" style={{ left: percent(position) }}>{label}</span>)}
+          {marks.map(({ position, label }) => <span key={position} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `clamp(1.25rem, ${percent(position)}, 100% - 1.25rem)` }}>{label}</span>)}
         </div>
       </div>
-      <ul className="mt-3 flex flex-wrap justify-center gap-x-6 gap-y-1 pl-8 text-slate-300">
+      <ul className="mt-3 flex flex-wrap justify-center gap-x-6 gap-y-1 pl-8 text-muted">
         {lines.map((one) => (
           <li key={one.name} className="flex items-center gap-2">
-            <span className={`relative h-0.5 w-4 shrink-0 bg-current after:absolute after:top-1/2 after:left-1/2 after:size-2 after:-translate-1/2 after:rounded-full after:border-2 after:border-current after:bg-surface ${one.color}`} />
-            <span>{one.label} <strong className="tabular-nums">{describe(points, one, range, unit)}</strong></span>
+            <span className={`relative h-0.5 w-4 shrink-0 bg-current after:absolute after:top-1/2 after:left-1/2 after:size-2 after:-translate-1/2 after:rounded-full after:border-2 after:border-current after:bg-page ${one.color}`} />
+            <span>{one.label} <strong>{describe(points, one, range, unit)}</strong></span>
           </li>
         ))}
       </ul>

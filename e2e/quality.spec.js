@@ -1,7 +1,7 @@
 // What must be true on every page: it works for everybody, fits on the screen, and
 // loads quickly.
 import AxeBuilder from '@axe-core/playwright';
-import { addServer, chosenServer, expect, fleet, openDemo, signUp, test, title } from './helpers.js';
+import { addServer, chosenServer, expect, fleet, openDemo, realServer, signUp, test, title } from './helpers.js';
 
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
@@ -15,8 +15,9 @@ async function checkPage(page, name) {
 
 test('pages for visitors', async ({ page }) => {
   const pages = {
-    '/': 'Welcome back',
-    '/?error=google_auth': 'Welcome back',
+    '/': 'Catch the failure before your users do.',
+    '/login': 'Sign in',
+    '/?error=google_auth': 'Sign in',
     '/sign-up': 'Create your account',
     '/forgot-password': 'Forgot your password?',
     '/reset-password': 'Choose a new password',
@@ -27,7 +28,7 @@ test('pages for visitors', async ({ page }) => {
   for (const [path, heading] of Object.entries(pages)) {
     await page.goto(path);
     await expect(title(page)).toHaveText(heading);
-    if (path === '/') await expect(page.getByText('db-01 needs attention.')).toBeVisible();
+    if (path === '/') await expect(realServer(page, 'db-01')).toBeVisible();
     await checkPage(page, path);
   }
 });
@@ -47,6 +48,16 @@ test('pages of the demo', async ({ page }) => {
   await page.goto('/alerts');
   await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
   await checkPage(page, 'alerts');
+
+  for (const [path, part] of Object.entries({ '/parameters': 'The last 7 days', '/decisions': 'So what should happen?', '/lab': 'Practise a failure', '/replay': 'Problems to replay', '/how': 'Why it was built this way' })) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: part })).toBeVisible();
+    await checkPage(page, path);
+  }
+  await page.getByRole('button', { name: 'Present' }).click();
+  await expect(page.getByRole('complementary', { name: 'Walkthrough' })).toBeVisible();
+  await expect(chosenServer(page)).toBeVisible();
+  await checkPage(page, 'walkthrough');
 });
 
 test('pages of an account', async ({ page }) => {
@@ -54,7 +65,7 @@ test('pages of an account', async ({ page }) => {
   await checkPage(page, 'dashboard without servers');
   await addServer(page, 'a-server-whose-name-is-as-long-as-the-form-allows-60-letters');
   await checkPage(page, 'setup commands');
-  await page.getByRole('link', { name: 'Dashboard' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Live' }).click();
   await expect(chosenServer(page)).toContainText('Waiting for the first reading.');
   await checkPage(page, 'a server that has not reported yet');
   await page.getByRole('button', { name: 'Change settings' }).click();
@@ -89,7 +100,7 @@ test('pages do not jump while they load', async ({ page, browserName }) => {
   };
 
   await page.goto('/');
-  await measureJumps('start page', page.getByText('db-01 needs attention.'));
+  await measureJumps('start page', realServer(page, 'db-01'));
   await openDemo(page);
   await page.reload();
   await measureJumps('dashboard', page.getByRole('slider', { name: 'Resource use over time' }));
@@ -101,13 +112,17 @@ test('pages do not jump while they load', async ({ page, browserName }) => {
 
 test('the start page is small', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('db-01 needs attention.')).toBeVisible();
+  await expect(realServer(page, 'db-01')).toBeVisible();
   const kilobytes = await page.evaluate(() => {
-    const sizes = performance.getEntriesByType('resource').map(({ name, encodedBodySize }) => [new URL(name).pathname.split('.').at(-1), encodedBodySize]);
-    const sum = (wanted) => sizes.filter(([type]) => wanted(type)).reduce((total, [, size]) => total + size, 0) / 1000;
-    return { scripts: sum((type) => type === 'js'), everything: sum(() => true) };
+    const files = performance.getEntriesByType('resource').map(({ name, encodedBodySize }) => ({ name: new URL(name).pathname, size: encodedBodySize }));
+    const is3D = ({ name }) => name.includes('/hall-');
+    const sum = (wanted) => files.filter(wanted).reduce((total, { size }) => total + size, 0) / 1000;
+    return { scripts: sum((file) => file.name.endsWith('.js') && !is3D(file)), everything: sum((file) => !is3D(file)), view: sum(is3D) };
   });
   // The first version needed 235 kB of scripts alone.
   expect(kilobytes.scripts).toBeLessThan(120);
-  expect(kilobytes.everything).toBeLessThan(150);
+  // 103 kB of this are the typeface, in every weight and width between narrow and wide.
+  expect(kilobytes.everything).toBeLessThan(240);
+  // The 3D view comes on top. It is asked for only after the page has been drawn.
+  expect(kilobytes.view).toBeLessThan(160);
 });

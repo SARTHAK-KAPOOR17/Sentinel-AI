@@ -25,6 +25,16 @@ export function listAlerts(userId, { serverId = null, isOpen = null, before = nu
   );
 }
 
+// The alerts that were open at any moment of a period, oldest first.
+export function listAlertsBetween(userId, from, to) {
+  return find(
+    `SELECT ${COLUMNS} FROM alerts
+     WHERE server_id IN (${SERVERS_OF_USER}) AND opened_at < $3 AND (closed_at IS NULL OR closed_at >= $2)
+     ORDER BY opened_at, id`,
+    [userId, from, to]
+  );
+}
+
 // Does nothing if the same alert is open already.
 export async function openAlert({ serverId, cause, severity, value }) {
   await db.query(

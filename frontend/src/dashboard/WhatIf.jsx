@@ -2,7 +2,6 @@ import { useId, useState } from 'react';
 import * as api from '../api.js';
 import Button from '../components/Button.jsx';
 import { FormError } from '../components/Form.jsx';
-import { boxClass } from '../components/Panel.jsx';
 import Pill from '../components/Pill.jsx';
 import { formatValue } from '../lib/format.js';
 import { useAction } from '../queries.js';
@@ -23,33 +22,32 @@ export default function WhatIf({ server }) {
   };
 
   return (
-    <section aria-labelledby={titleId} className="mt-4 rounded-lg border border-sky-400/20 bg-linear-135 from-sky-500/14 to-indigo-500/10 p-4">
+    <section aria-labelledby={titleId} className="mt-14 border-y border-line py-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-muted">What-if test</p>
-          <h3 id={titleId} className="font-bold">How would extra load change the risk score?</h3>
-          <p className="text-slate-300">This does not affect the server or its saved data.</p>
+          <h3 id={titleId} className="text-xl font-semibold">What if it had more to do?</h3>
+          <p className="text-muted">Only a calculation. The server and its saved data stay as they are.</p>
         </div>
         <Button look="panel" className="w-full sm:w-40" onClick={() => test.mutate()} isBusy={test.isPending}>Calculate</Button>
       </div>
-      <div className="mt-4 grid gap-4 md:grid-cols-3">
+      <div className="mt-6 grid gap-8 md:grid-cols-3">
         {LOADS.map(([key, label]) => {
           // The score uses the average of the last minute, so this does too.
           const { reading } = server.factors.find((factor) => factor.key === key);
           const total = `+${extra[key]}% (total ${formatValue(Math.min(100, reading + extra[key]), 'percent')})`;
           return (
-            <label key={key} className={`grid gap-1.5 px-4 py-3 ${boxClass}`}>
+            <label key={key} className="grid gap-1.5">
               {label}
-              <input type="range" min="0" max={MOST} value={extra[key]} aria-valuetext={total} onChange={(event) => change(key, event.target.value)} className="h-6 w-full accent-cyan-400" />
-              <strong className="tabular-nums" aria-hidden="true">{total}</strong>
+              <input type="range" min="0" max={MOST} value={extra[key]} aria-valuetext={total} onChange={(event) => change(key, event.target.value)} className="h-6 w-full" />
+              <strong aria-hidden="true">{total}</strong>
             </label>
           );
         })}
-        <div role="status" className={`grid content-center gap-1.5 px-4 py-3 ${boxClass} ${test.data ? 'border-cyan-300/40' : 'text-muted'}`}>
+        <div role="status" className={`grid content-center gap-1.5 ${test.data ? '' : 'text-muted'}`}>
           {test.data ? (
             <>
               <p className="flex flex-wrap items-center justify-between gap-2 text-xl font-bold">Risk {test.data.risk} of 100 <Pill state={test.data.status} /></p>
-              <p className="text-slate-300">{test.data.cause}.</p>
+              <p className="text-muted">{test.data.cause}.</p>
             </>
           ) : 'Move the sliders, then calculate.'}
         </div>
