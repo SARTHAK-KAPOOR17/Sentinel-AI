@@ -57,13 +57,15 @@ test('charts can be read with the keyboard, and show breaks', async ({ page }) =
   // Until the day has loaded, the chart still shows the last minutes.
   await expect(chart).toHaveAttribute('aria-valuemax', '143');
   await chart.focus();
+  // The newest ten minutes may just have begun, without a reading, so this goes one further.
+  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await expect(chart).toHaveAttribute('aria-valuetext', /^\d\d:\d\d: CPU [\d.]+%, at most [\d.]+%; Memory [\d.]+%/);
   // Ten hours back, the machine did not report.
   for (let step = 0; step < 60; step += 1) await page.keyboard.press('ArrowLeft');
   await expect(chart).toHaveAttribute('aria-valuetext', /: CPU no reading; Memory no reading/);
   await page.keyboard.press('Escape');
-  await expect(chart).toHaveAttribute('aria-valuetext', /: CPU [\d.]+%/);
+  await expect(chart).toHaveAttribute('aria-valuenow', '143');
 });
 
 test.describe('pictures of the page', () => {
